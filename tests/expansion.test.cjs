@@ -91,7 +91,7 @@ test('EMP needs a powered radar, interrupts factories and wears off after restor
   const w = new World(11);
   const target = w.owned(1, 'factory')[0];
   assert.match(w.emp(target), /radar/);
-  assert.equal(w.construct('radar', { x: 704, y: 592 }), '');
+  assert.equal(w.construct('radar', { x: 128, y: 704 }), '');
   assert.match(w.emp(target), /radar/);
   tick(w, 14);
   assert.match(w.emp(target), /recharging/);
@@ -115,19 +115,64 @@ test('EMP needs a powered radar, interrupts factories and wears off after restor
 test('ground troops secure both uplinks before the last HQ takes damage', () => {
   const w = new World(11);
   const enemy = w.owned(1, 'hq')[0];
-  for (const point of w.relays) w.spawn('gunship', 0, point);
+  for (const point of w.relays) {
+    const defenders = w.owned(1).filter((v) => distance(v, point) <= 100);
+    assert.ok(defenders.length);
+    for (const unit of defenders) w.hit(unit, stats[unit.type].hp);
+    w.spawn('gunship', 0, point);
+  }
   w.objectiveTick(9);
+  assert.ok(w.relays.every((r) => !r.contested && !r.secured));
   assert.ok(w.shield);
   w.hit(enemy, 9999);
   assert.equal(enemy.hp, stats.hq.hp);
   for (const point of w.relays) w.spawn('rifle', 0, point);
   w.objectiveTick(9);
+  assert.equal(w.enemyFlight, null);
   assert.equal(w.shield, false);
   assert.equal(w.winner, null);
   assert.deepEqual(w.targets, [enemy]);
   w.hit(enemy, 9999);
   assert.equal(w.winner, 0);
 });
+test('Storm Crown warns a massed capture force, lets it scatter and hits only once across a save', () => {
+  const w = new World(11);
+  const site = w.relays[0];
+  for (const v of w.owned(1)) if (distance(v, site) <= 100) w.hit(v, stats[v.type].hp);
+  const patrol = [-50, 0, 50].map((dx) => w.spawn('tank', 0, { x: site.x + dx, y: site.y }));
+  tick(w, 1);
+  assert.ok(w.events.some((e) => e.kind === 'alert' && /airstrike/i.test(e.text)));
+  w.order([patrol[0]], { x: site.x - 250, y: site.y });
+  tick(w, 3);
+  assert.ok(patrol.every((v) => v.hp === stats.tank.hp));
+  const restored = copy(w);
+  tick(restored, 6);
+  const hp = patrol.map((unit) => restored.owned(0).find((v) => v.id === unit.id)?.hp);
+  assert.deepEqual(hp, [stats.tank.hp, stats.tank.hp - 225, stats.tank.hp - 225]);
+  assert.ok(restored.relays[0].secured);
+  assert.equal(restored.enemyFlight, null);
+});
+
+test('a helipad without power or disabled by EMP cannot launch a relay airstrike', () => {
+  for (const outage of ['power', 'emp']) {
+    const w = new World(11);
+    const relay = w.relays[0];
+    for (const v of w.owned(1)) if (distance(v, relay) <= 100) w.hit(v, stats[v.type].hp);
+    if (outage === 'power') {
+      w.hit(w.owned(1, 'power')[0], stats.power.hp);
+      assert.ok(w.power(1).low);
+    } else {
+      w.spawn('radar', 0, { x: 128, y: 704 });
+      w.nextEmp = 0;
+      assert.equal(w.emp(w.owned(1, 'pad')[0]), '');
+    }
+    for (const dx of [-50, 0, 50]) w.spawn('tank', 0, { x: relay.x + dx, y: relay.y });
+    tick(w, 9);
+    assert.ok(relay.secured);
+    assert.ok(!w.events.some((e) => e.kind === 'alert' && /airstrike/i.test(e.text)));
+  }
+});
+
 test('rank accrues on kills, stops after three stripes, and improves weapon damage', () => {
   const w = new World();
   const tank = w.owned(0, 'tank')[0];

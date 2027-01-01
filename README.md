@@ -32,20 +32,24 @@ Click **Test sound** in the top right of mission selection to hear two radar pin
 
 **Campaign** records your best clear on each map. Choose **Next mission** after a win to move on. **Skirmish** lets you fight for the enemy HQ on any map. In both modes, losing your own HQ ends the battle.
 
+The Pact sends larger opening forces and gives you less time to regroup as the campaign progresses. On Regular, the first mission opens with three attackers and 53 seconds between waves. The finale opens with five attackers and 21 seconds between waves. Pine Landing gives you 72 seconds to establish your base before the first column sets out.
+
 | Mission | Your orders |
 | --- | --- |
 | 01 Ridgeline | Cross the river and destroy the enemy HQ. |
 | 02 Amber Flats | Deliver 2,800 copper to your refineries before the raiders overrun your base. Spending copper does not reduce progress. |
 | 03 White Pass | Protect your eastern HQ for three minutes. Cover the central bridge with armor and artillery. |
-| 04 Twin Signals | Hold each relay for eight seconds with combat units. Enemies contesting the ring pause capture. Secured sites stay yours. |
+| 04 Twin Signals | Secure the southern relay, then clear the northern guards. Hold each ring with ground troops for eight uncontested seconds. Secured sites stay yours. |
 | 05 Cinder Basin | Destroy both vehicle factories in the western base. |
 | 06 Ember Delta | Destroy both marked generators to disable the HQ shield, then destroy the HQ. |
 | 07 Pine Landing | Deploy a mobile HQ, build a base and cross the river to defeat the enemy. |
 | 08 Red Quarry | Destroy the two enemy refineries with your ground and air forces. |
-| 09 Breakwater | Take all three river relays with ground troops. Aircraft can provide cover. |
+| 09 Breakwater | Clear the guards at all three crossings. Keep a reserve at home for raids on your HQ. |
 | 10 Frost Line | Defend your HQ for 3 minutes 30 seconds against ground and air attacks. |
 | 11 Dust Run | Deliver 5,600 copper within 4 minutes 30 seconds. |
-| 12 Storm Crown | Secure both relays to break the shield, then destroy the enemy HQ. |
+| 12 Storm Crown | Break through the tanks and rocket teams at both relays. Secure both sites to drop the shield, then destroy the enemy HQ. |
+
+**Storm Crown airstrikes.** Keep one or two ground units inside each ring and cover them from outside. Three or more capturing units can draw one airstrike per relay. The red circle on the battlefield and minimap gives you five seconds to move clear. Disabling the enemy helipad with an EMP or cutting its power prevents new launches.
 
 Cadet gives you 500 extra copper, more time between attacks and less incoming damage. Veteran sends stronger attacks more often. With **Fog of war** enabled, enemy troops are visible only within sight of your forces. Scouts see farther than other units. The mission briefing marks known bases.
 

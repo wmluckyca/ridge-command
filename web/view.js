@@ -1,6 +1,6 @@
 (function () {
   'use strict';
-  const { W, H, stats, clamp, distance, BUILD_RANGE } = Ridge;
+  const { W, H, stats, clamp, distance, BUILD_RANGE, STRIKE_RADIUS } = Ridge;
   const { canvas, pencil, sprite } = Art;
   const color = ['#60caff', '#ff614f'];
   const heights = {
@@ -153,6 +153,7 @@
         line('#30291f', 17, p.x, p.y - r, p.x + r, p.y, p.x, p.y + r, p.x - r, p.y, p.x, p.y - r);
         line('#ffcf56', 10, p.x, p.y - r, p.x + r, p.y, p.x, p.y + r, p.x - r, p.y, p.x, p.y - r);
       }
+      this.strikeWarning(c, game.enemyFlight, true);
       c.restore();
       const k = this.mini.width / W;
       const x = this.left * k + 2,
@@ -245,22 +246,49 @@
       c.restore();
       this.c.drawImage(this.shade, 0, 0, W, H);
     }
-    bomber(f) {
+    strikeWarning(c, flight, mini = false) {
+      if (!flight || flight.dropped) return;
+      const remaining = flight.impact - flight.elapsed;
+      c.save();
+      c.translate(flight.x, flight.y);
+      c.beginPath();
+      c.arc(0, 0, STRIKE_RADIUS, 0, TAU);
+      c.fillStyle = '#ff302438';
+      c.fill();
+      c.lineWidth = mini ? 16 : 5;
+      c.strokeStyle = '#ff392e';
+      c.stroke();
+      c.beginPath();
+      c.arc(0, 0, STRIKE_RADIUS, -Math.PI / 2, -Math.PI / 2 + TAU * remaining / flight.impact);
+      c.lineWidth = mini ? 6 : 2;
+      c.strokeStyle = '#fff1d4';
+      c.stroke();
+      if (!mini) {
+        c.fillStyle = '#891c16';
+        c.fillRect(-72, -STRIKE_RADIUS - 34, 144, 28);
+        c.fillStyle = 'white';
+        c.font = 'bold 16px Menlo, monospace';
+        c.textAlign = 'center';
+        c.fillText('AIRSTRIKE ' + Math.ceil(remaining) + 's', 0, -STRIKE_RADIUS - 14);
+      }
+      c.restore();
+    }
+    bomber(f, hostile = false) {
       const c = this.c,
         { poly, box, line, oval } = pencil(c);
       c.save();
       c.translate(f.x, f.y);
-      if (!f.dropped) {
+      if (!hostile && !f.dropped) {
         c.strokeStyle = '#ffbc59';
         c.lineWidth = 2;
         c.setLineDash([8, 6]);
         c.beginPath();
-        c.arc(0, 0, 118, 0, Math.PI * 2);
+        c.arc(0, 0, STRIKE_RADIUS, 0, TAU);
         c.stroke();
         c.setLineDash([]);
       }
-      c.rotate(0.19);
-      c.translate((f.elapsed - 1.5) * 800, 0);
+      c.rotate(0.19 + (hostile ? Math.PI : 0));
+      c.translate((f.elapsed - (f.impact ?? 1.5)) * 800, 0);
       oval('#0c161e49', 38, 49, 70, 32);
       for (const side of [-1, 1]) {
         c.save();
@@ -270,10 +298,10 @@
         trail.addColorStop(1, '#ffffffb8');
         poly(trail, -240, 29, -41, 31, -41, 34, -240, 39);
         poly('#142132', -59, 7, -28, 7, -48, 36, -65, 33);
-        poly('#2c85d1', -54, 8, -34, 9, -48, 32, -61, 30);
+        poly(hostile ? '#dd4633' : '#2c85d1', -54, 8, -34, 9, -48, 32, -61, 30);
         poly('#16202c', -19, 6, 33, 6, -18, 90, -43, 86);
         poly('#b7bdb6', -17, 7, 28, 7, -18, 86, -38, 84);
-        poly('#377bc4', -31, 63, -7, 63, -16, 78, -37, 78);
+        poly(hostile ? '#d94129' : '#377bc4', -31, 63, -7, 63, -16, 78, -37, 78);
         line('#f7f0dd', 2, -38, 78, -16, 78);
         box('#263340', -30, 24, 51, 15);
         box('#64798b', -23, 25, 42, 9);
@@ -285,7 +313,7 @@
       poly('#9daeb1', -64, -5, 30, -12, 58, -5, 65, 0, 58, 5, 30, 12, -64, 5);
       poly('#325787', 15, -8, 40, -7, 51, 0, 40, 7, 15, 8, 24, 0);
       line('#84deef', 3, 33, -6, 46, 0, 33, 6);
-      box('#2c6faa', -51, -6, 18, 12);
+      box(hostile ? '#af3422' : '#2c6faa', -51, -6, 18, 12);
       box('#d5e7e8', -51, -5, 4, 10);
       c.restore();
     }
@@ -567,13 +595,15 @@
       for (const p of game.targets) if (p.team === 1 || !p.type) this.marker(p, t);
       this.effects(dt);
       if (game.flight) this.bomber(game.flight);
+      this.strikeWarning(c, game.enemyFlight);
+      if (game.enemyFlight) this.bomber(game.enemyFlight, true);
       this.weather(t);
       if ((placement === 'strike' || placement === 'emp') && p) {
         c.save();
         c.lineWidth = 2;
         c.strokeStyle = placement === 'emp' ? '#92f1ff' : '#ffd069';
         c.beginPath();
-        c.arc(p.x, p.y, placement === 'emp' ? 155 : 118, 0, TAU);
+        c.arc(p.x, p.y, placement === 'emp' ? 155 : STRIKE_RADIUS, 0, TAU);
         c.stroke();
         c.fillStyle = placement === 'emp' ? '#48dfff38' : '#f5a33438';
         c.fill();

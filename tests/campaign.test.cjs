@@ -29,7 +29,9 @@ test('all campaign and skirmish starts have accessible units, ore, production an
       assert.ok(w.owned(team, 'factory').length);
       assert.equal(w.owned(team, 'hq').length, 1);
     }
-    clock(w, 21);
+    clock(w, 3);
+    assert.ok(!w.events.some((e) => e.kind === 'shot'), m.name + ' starts in weapon range');
+    clock(w, 18);
     assert.ok(w.delivered >= 140, m.name);
     assert.ok(
       w.events.some((e) => e.kind === 'income' && e.team === 1),
@@ -52,6 +54,7 @@ for (const [i, m] of missions.entries()) {
       establishBase(g);
       clock(g, 20);
     }
+    if (i === 4) assert.equal(g.construct('depot', { x: 1792, y: 480 }), '');
     if (i === 5) assert.equal(g.construct('depot', { x: 80, y: 496 }), '');
     if (i === 9) {
       assert.equal(g.construct('depot', { x: 1968, y: 640 }), '');
@@ -60,7 +63,7 @@ for (const [i, m] of missions.entries()) {
     }
     if (i === 11) {
       assert.equal(g.construct('depot', { x: 80, y: 448 }), '');
-      assert.equal(g.construct('radar', { x: 704, y: 592 }), '');
+      assert.equal(g.construct('radar', { x: 128, y: 704 }), '');
     }
     const plan =
       i === 9
@@ -82,11 +85,11 @@ for (const [i, m] of missions.entries()) {
       if (i === 2 && t >= 49 * 30 && t % (30 * 12) === 0) g.produce('gun');
       if (i === 3 && t === 0) g.order(army(g), g.targets[0]);
       if (i === 3 && t === 45 * 30) g.order(army(g), g.targets.at(-1), 'advance');
-      if ([5, 9, 11].includes(i) && t % (30 * 10) === 0) {
+      if (t % (30 * 10) === 0 && [4, 5, 6, 7, 9, 11].includes(i)) {
         for (const v of g.owned(0))
           if (stats[v.type].w && !v.repairing && v.hp < stats[v.type].hp) g.repair(v);
         g.produce('gun');
-        g.produce(i === 5 ? 'tank' : 'rocket');
+        g.produce(i === 9 || i === 11 ? 'rocket' : 'tank');
       }
       if (i === 9 && t % (30 * 4) === 0) {
         const home = g.base();
@@ -114,13 +117,9 @@ for (const [i, m] of missions.entries()) {
           g.order(army(g), goal, 'advance');
           previousTarget = goal;
         }
-        if (i === 5 || i === 11) {
-          if (g.time >= g.nextStrike) assert.equal(g.strike(goal), '');
-          if (g.time >= g.nextEmp && g.ready('radar')) assert.equal(g.emp(goal), '');
-        } else {
-          if (t % (30 * 15) === 0) g.produce('gun');
-          if (i >= 6 && t % 450 === 0 && g.time >= g.nextStrike) g.strike(goal);
-        }
+        if (i === 8 && t % 450 === 0) g.produce('gun');
+        if (i >= 5 && g.time >= g.nextStrike) assert.equal(g.strike(goal), '');
+        if (g.time >= g.nextEmp && g.ready('radar')) assert.equal(g.emp(goal), '');
       }
       g.tick(1 / 30);
       for (const v of g.entities)
@@ -134,6 +133,57 @@ for (const [i, m] of missions.entries()) {
     if (i === 5) assert.equal(g.owned(1, 'power').length, 0);
   });
 }
+test('later missions send larger opening forces and give less time between attacks', () => {
+  const openings = missions.map((m, i) => {
+    const w = new World(i);
+    const first = w.nextWave;
+    clock(w, first + 0.1);
+    const size = w.owned(1).filter((u) => u.mode === 'advance').length;
+    assert.ok(size > 0, m.name);
+    return { first, size, interval: Math.round(w.nextWave - first) };
+  });
+  for (let i = 1; i < openings.length; i++) {
+    const prev = openings[i - 1];
+    const current = openings[i];
+    const m = missions[i];
+    if (m.convoy) assert.ok(current.first > 45, 'allow time to deploy and build a factory');
+    else assert.ok(current.first <= prev.first, m.name);
+    assert.ok(current.size >= prev.size, m.name);
+    assert.ok(current.interval <= prev.interval, m.name);
+  }
+  assert.ok(openings.at(-1).size > openings[0].size);
+  assert.ok(openings.at(-1).interval < openings[0].interval / 2);
+});
+
+test('splitting the starting patrol cannot take every relay before the first enemy wave', () => {
+  for (const index of [3, 8, 11]) {
+    for (const level of [0, 1, 2]) {
+      const w = new World(index, level);
+      const [north, south] = w.owned(0, 'scout');
+      const patrol = [north, w.owned(0, 'tank')[0], south];
+      const firstWave = w.nextWave;
+      for (const [i, relay] of w.relays.entries()) {
+        w.order([patrol[i]], relay);
+        clock(w, 3);
+      }
+      clock(w, firstWave - w.time);
+      const label = w.mission.name + ' on ' + w.difficulty.name;
+      assert.ok(w.relays.some((r) => !r.secured), label);
+      assert.ok(w.events.some((e) => e.kind === 'shot' && e.team === 1), label);
+    }
+  }
+});
+
+test('leaving the Chapter II relays alone does not keep your base safe', () => {
+  for (const index of [8, 11]) {
+    const w = new World(index);
+    assert.equal(w.produce('gun'), '');
+    clock(w, 180);
+    assert.equal(w.winner, 1, w.mission.name);
+    assert.ok(w.relays.every((r) => !r.secured));
+  }
+});
+
 test('shield blocks all HQ damage until both generators fall', () => {
   const w = new World(5);
   const hq = w.owned(1, 'hq')[0],

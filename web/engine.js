@@ -4,6 +4,7 @@
   const W = 2048,
     H = 1280,
     BUILD_RANGE = 380,
+    STRIKE_RADIUS = 118,
     TILE = 16,
     NX = W / TILE,
     NY = H / TILE;
@@ -323,6 +324,7 @@
       this.nextEmp = 45;
       this.nextStrike = 60;
       this.flight = null;
+      this.enemyFlight = null;
       this.goal = skirmish ? 'hq' : this.mission.goal;
       this.delivered = 0;
       this.relays =
@@ -339,8 +341,9 @@
       const funds = (skirmish && options.funds) || (this.convoy ? 2800 : this.mission.cash);
       this.cash = [funds + this.difficulty.bonus, (skirmish && options.funds) || 1000];
       this.queue = [[], []];
-      this.nextWave = this.mission.first * this.difficulty.delay;
-      if (this.convoy) this.nextWave = Math.max(this.nextWave, 88 * this.difficulty.delay);
+      this.attacks = (skirmish && this.mission.skirmish) || this.mission;
+      this.nextWave = this.attacks.first * this.difficulty.delay;
+      if (skirmish && this.convoy) this.nextWave = Math.max(this.nextWave, 88 * this.difficulty.delay);
       if (this.ai === 'rush') this.nextWave *= 0.65;
       if (this.ai === 'siege') this.nextWave *= 1.25;
       this.wave = 0;
@@ -354,6 +357,14 @@
         if (this.convoy && !pos.team && stats[pos.type].w && pos.type !== 'hq') continue;
         if (this.convoy && !pos.team && pos.type === 'gunship') continue;
         this.spawn(this.convoy && !pos.team && pos.type === 'hq' ? 'mobile' : pos.type, pos.team, pos);
+      }
+      if (!skirmish && this.mission.relays) {
+        for (const [x, y, ...guards] of this.mission.relays) {
+          guards.forEach((type, i) => {
+            const pos = { x: x + 64, y: y + (i - (guards.length - 1) / 2) * 48 };
+            this.spawn(type, 1, pos).guard = true;
+          });
+        }
       }
       if (this.faction === 'sky') {
         const home = this.base();
@@ -401,20 +412,20 @@
       this.events.push({ kind: 'emp', x: p.x, y: p.y });
       return '';
     }
-    fly(dt) {
-      const plane = this.flight;
-      if (!plane) return;
+    fly(dt, plane, targetTeam) {
+      if (!plane) return null;
       plane.elapsed += dt;
-      if (!plane.dropped && plane.elapsed >= 1.5) {
+      const impact = plane.impact ?? 1.5;
+      if (!plane.dropped && plane.elapsed >= impact) {
         plane.dropped = true;
         for (const dx of [-65, 0, 65])
           this.events.push({ kind: 'boom', x: plane.x + dx, y: plane.y + dx * 0.2, big: true });
         for (const e of this.entities) {
-          if (e.team !== 1 || e.hp <= 0 || stats[e.type].air) continue;
-          if (edge(plane, e) <= 118) this.hit(e, stats[e.type].w ? 340 : 225);
+          if (e.team !== targetTeam || e.hp <= 0 || stats[e.type].air) continue;
+          if (edge(plane, e) <= STRIKE_RADIUS) this.hit(e, stats[e.type].w ? 340 : 225);
         }
       }
-      if (plane.elapsed >= 3) this.flight = null;
+      return plane.elapsed >= impact + 1.5 ? null : plane;
     }
     snapshot() {
       const {
@@ -466,6 +477,7 @@
           nextStrike,
           nextEmp: this.nextEmp,
           flight,
+          enemyFlight: this.enemyFlight,
         },
       };
     }
@@ -564,7 +576,26 @@
         );
         r.contested = near.some((e) => e.team);
         if (!near.some((e) => !e.team)) r.elapsed = 0;
-        else if (!r.contested) r.elapsed += dt;
+        else if (!r.contested) {
+          r.elapsed += dt;
+          if (
+            this.goal === 'stronghold' &&
+            near.length >= 3 &&
+            !r.strikeCalled &&
+            !this.enemyFlight &&
+            this.ready('pad', 1) &&
+            !this.power(1).low
+          ) {
+            r.strikeCalled = true;
+            this.enemyFlight = { x: r.x, y: r.y, elapsed: 0, impact: 5 };
+            this.events.push({
+              kind: 'alert',
+              text: 'Enemy airstrike · Move out of the red circle',
+              x: r.x,
+              y: r.y,
+            });
+          }
+        }
         if (r.elapsed + 1e-7 >= 8) {
           r.secured = true;
           const text =
@@ -1148,29 +1179,32 @@
       this.wave++;
       this.nextWave =
         this.time +
-        this.mission.interval *
+        this.attacks.interval *
           this.difficulty.delay *
           (this.ai === 'rush' ? 0.74 : this.ai === 'siege' ? 1.18 : 1);
       const group = this.owned(1).filter(
-        (e) => stats[e.type].speed && stats[e.type].damage && e.mode === 'idle'
+        (e) => stats[e.type].speed && stats[e.type].damage && e.mode === 'idle' && !e.guard
       );
       const focus = this.ai === 'rush' ? 'miner' : this.ai === 'siege' ? 'factory' : this.mission.focus;
-      const vulnerable = focus && this.wave % 2 ? this.owned(0, focus)[0] : null;
       const openRelays = this.relays.filter((r) => !r.secured);
-      const home =
-        this.relays.find((r) => !r.secured && r.elapsed > 0) ||
-        openRelays[(this.wave - 1) % Math.max(1, openRelays.length)] ||
-        vulnerable ||
-        this.base();
-      if (!home || !group.length) return;
-      const force = group.slice(0, this.mission.wave + this.wave + (this.ai === 'siege' ? 2 : 0));
-      this.order(force, home, 'advance');
+      // Interrupt a capture first. Otherwise alternate raids with reinforcing each crossing.
+      let target = openRelays.find((r) => r.elapsed > 0);
+      if (!target && focus && this.wave % 2) target = this.owned(0, focus)[0] || this.base();
+      if (!target && openRelays.length) {
+        const visit = focus ? this.wave / 2 : this.wave;
+        target = openRelays[(visit - 1) % openRelays.length];
+      }
+      if (!target) target = this.base();
+      if (!target || !group.length) return;
+      const force = group.slice(0, this.attacks.wave + this.wave + (this.ai === 'siege' ? 2 : 0));
+      this.order(force, target, 'advance');
       this.events.push({ kind: 'alert', text: 'Enemy column on the move', x: force[0].x, y: force[0].y });
     }
     tick(dt) {
       if (this.winner !== null) return;
       this.time += dt;
-      this.fly(dt);
+      this.flight = this.fly(dt, this.flight, 1);
+      this.enemyFlight = this.fly(dt, this.enemyFlight, 0);
       if (this.winner !== null) return;
       this.opponent();
       const low = [this.power(0).low, this.power(1).low];
@@ -1236,6 +1270,7 @@
     W,
     H,
     BUILD_RANGE,
+    STRIKE_RADIUS,
     stats,
     units,
     buildings,
