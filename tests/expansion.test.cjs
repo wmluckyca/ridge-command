@@ -1,0 +1,172 @@
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const { World, missions, stats, rank, canHit, cell, distance } = require('../web/engine.js');
+function tick(g, seconds) {
+  for (let j = 0; j < seconds * 30; j++) g.tick(1 / 30);
+}
+const copy = (g) => World.restore(JSON.parse(JSON.stringify(g.snapshot())));
+
+test('every skirmish map has a legal mobile HQ start and the convoy tech tree can be unlocked', () => {
+  for (const [index, m] of missions.entries()) {
+    const w = new World(index, 1, true, false, { faction: 'sky', convoy: true });
+    assert.equal(w.owned(0, 'factory').length, 0);
+    assert.match(w.produce('tank'), /Deploy/);
+    assert.equal(w.deploy(w.base()), '', m.name);
+    assert.equal(w.base().type, 'hq');
+    assert.equal(w.requirement('power'), null);
+    assert.equal(w.requirement('refinery'), 'power');
+    assert.equal(w.requirement('factory'), 'refinery');
+    assert.equal(w.blocked[cell(w.base().x, w.base().y)], 1);
+    assert.ok(w.deploy(w.base()));
+  }
+});
+test('a mobile HQ can move and save before deploying, keeps its damage and must be defended', () => {
+  const w = new World(6),
+    truck = w.base();
+  const { x, y } = truck;
+  w.order([truck], { x: x + 100, y });
+  tick(w, 2);
+  const game = copy(w);
+  assert.ok(distance(game.base(), { x, y }) > 70);
+  assert.match(game.deploy(game.base()), /occupied/);
+  game.order([game.base()], { x: x - 90, y });
+  tick(game, 4);
+  game.hit(game.base(), 650);
+  assert.equal(game.deploy(game.base()), '');
+  assert.equal(game.base().hp, 925);
+  w.hit(truck, 9999);
+  assert.equal(w.winner, 1);
+});
+test('faction bonuses, resources and enemy attack timings differ and survive saves', () => {
+  const make = (faction, ai) => new World(0, 1, true, false, { faction, ai, funds: 3000 });
+  const a = make('guard', 'standard'),
+    b = make('frontier', 'rush'),
+    c = make('sky', 'siege');
+  assert.equal(a.cash[0], 3000);
+  assert.equal(b.cash[1], 3000);
+  assert.ok(b.nextWave < a.nextWave && a.nextWave < c.nextWave);
+  assert.equal(a.trainingTime('tank'), 7.2);
+  assert.equal(b.trainingTime('tank'), 9);
+  assert.equal(c.owned(0, 'jet').length, 1);
+  assert.equal(c.trainingTime('jet'), 8);
+  tick(b, 10);
+  assert.equal(b.delivered, 175);
+  const restored = copy(c);
+  assert.equal(restored.faction, 'sky');
+  assert.equal(restored.ai, 'siege');
+});
+test('a paused order can be resumed or refunded without blocking another job', () => {
+  const w = new World();
+  w.produce('gun');
+  w.queue[0][0].paused = true;
+  w.produce('scout');
+  tick(w, 6);
+  const g = copy(w);
+  assert.equal(g.queue[0].length, 1);
+  assert.equal(g.queue[0][0].left, stats.gun.time);
+  assert.equal(g.jobs()[0], null);
+  g.queue[0][0].paused = false;
+  tick(g, 1);
+  assert.ok(g.queue[0][0].left < stats.gun.time);
+  const cash = g.cash[0];
+  g.cancel(0);
+  assert.equal(g.cash[0], cash + stats.gun.cost);
+});
+test('aircraft cross water directly and have dedicated counters', () => {
+  const w = new World();
+  assert.match(w.produce('gunship'), /helipad/);
+  const aircraft = w.spawn('gunship', 0, { x: 780, y: 630 });
+  w.order([aircraft], { x: 1250, y: 630 });
+  assert.equal(aircraft.path.length, 1);
+  tick(w, 1.75);
+  assert.ok(w.map.water(aircraft.x, aircraft.y));
+  assert.equal(canHit({ type: 'tank' }, aircraft), false);
+  assert.equal(canHit({ type: 'rocket' }, aircraft), true);
+  assert.equal(canHit({ type: 'jet' }, aircraft), true);
+  assert.equal(canHit(aircraft, { type: 'jet' }), false);
+  tick(w, 2);
+  assert.ok(aircraft.x > 1220);
+});
+test('EMP needs a powered radar, interrupts factories and wears off after restoring', () => {
+  const w = new World(11);
+  const target = w.owned(1, 'factory')[0];
+  assert.match(w.emp(target), /radar/);
+  assert.equal(w.construct('radar', { x: 704, y: 592 }), '');
+  assert.match(w.emp(target), /radar/);
+  tick(w, 14);
+  assert.match(w.emp(target), /recharging/);
+  w.nextEmp = w.time;
+  for (const power of w.owned(0, 'power')) w.hit(power, 900);
+  assert.match(w.emp(target), /power/);
+  w.spawn('power', 0, { x: 207, y: 525 });
+  assert.equal(w.emp(target), '');
+  assert.equal(
+    w.owned(0).some((v) => v.disabledUntil > 0),
+    false
+  );
+  assert.equal(w.ready('factory', 1), false);
+  const g = copy(w);
+  tick(g, 9);
+  assert.equal(g.ready('factory', 1), false);
+  tick(g, 2);
+  assert.equal(g.ready('factory', 1), true);
+  assert.match(g.emp(target), /recharging/);
+});
+test('ground troops secure both uplinks before the last HQ takes damage', () => {
+  const w = new World(11);
+  const enemy = w.owned(1, 'hq')[0];
+  for (const point of w.relays) w.spawn('gunship', 0, point);
+  w.objectiveTick(9);
+  assert.ok(w.shield);
+  w.hit(enemy, 9999);
+  assert.equal(enemy.hp, stats.hq.hp);
+  for (const point of w.relays) w.spawn('rifle', 0, point);
+  w.objectiveTick(9);
+  assert.equal(w.shield, false);
+  assert.equal(w.winner, null);
+  assert.deepEqual(w.targets, [enemy]);
+  w.hit(enemy, 9999);
+  assert.equal(w.winner, 0);
+});
+test('rank accrues on kills, stops after three stripes, and improves weapon damage', () => {
+  const w = new World();
+  const tank = w.owned(0, 'tank')[0];
+  for (let i = 0; i < 8; i++) {
+    const t = w.spawn('scout', 1, { x: 800, y: 800 });
+    t.hp = 1;
+    w.fire(tank, t);
+    assert.equal(rank(tank), Math.min(3, Math.floor((i + 1) / 2)));
+  }
+  const other = w.owned(1, 'tank')[0];
+  w.fire(tank, other);
+  assert.ok(Math.abs(stats.tank.hp - other.hp - 44 * 1.36) < 0.001);
+  assert.equal(rank(copy(w).owned(0, 'tank')[0]), 3);
+});
+test('the Dust Run deadline checks copper on the last tick and never applies in skirmish', () => {
+  for (const [amount, result] of [
+    [5599, 1],
+    [5600, 0],
+  ]) {
+    const g = new World(10);
+    g.time = 270;
+    g.delivered = amount;
+    g.objectiveTick(1 / 30);
+    assert.equal(g.winner, result);
+  }
+  const skirmish = new World(10, 1, true);
+  skirmish.time = 271;
+  skirmish.objectiveTick(1 / 30);
+  assert.equal(skirmish.winner, null);
+});
+test('a previous campaign snapshot without expansion settings restores with its queue intact', () => {
+  const w = new World(0);
+  w.produce('tank');
+  const save = w.snapshot();
+  delete save.options;
+  delete save.state.nextEmp;
+  const g = World.restore(save);
+  assert.equal(g.nextEmp, 45);
+  assert.equal(g.faction, null);
+  tick(g, 10);
+  assert.equal(g.owned(0, 'tank').length, 4);
+});

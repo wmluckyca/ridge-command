@@ -1,0 +1,7 @@
+.DS_Store
+
+# Local Mac builds and distribution packages
+*.app/
+*.dmg
+*.pkg
+*.zip

@@ -1,0 +1,621 @@
+(function () {
+  'use strict';
+  const { W, H, stats, clamp, distance, BUILD_RANGE } = Ridge;
+  const { canvas, pencil, sprite } = Art;
+  const color = ['#60caff', '#ff614f'];
+  const heights = {
+    hq: 117,
+    factory: 105,
+    refinery: 97,
+    tower: 63,
+    depot: 83,
+    barracks: 81,
+    power: 58,
+    radar: 101,
+    pad: 63,
+  };
+  const TAU = Math.PI * 2;
+  const contains = (p, v) =>
+    stats[v.type].w
+      ? Math.abs(p.x - v.x) < stats[v.type].w * 0.52 &&
+        p.y >= v.y - heights[v.type] + 10 &&
+        p.y < v.y + stats[v.type].h * 0.55
+      : Math.hypot(v.x - p.x, v.y - (stats[v.type].air ? 15 : 6) - p.y) < stats[v.type].r + 7;
+
+  class Battlefield {
+    constructor(field, mini) {
+      this.field = field;
+      this.mini = mini;
+      this.c = field.getContext('2d', { alpha: false });
+      this.m = mini.getContext('2d', { alpha: false });
+      this.zoom = 1;
+      this.x = 541;
+      this.y = 885;
+      this.fx = [];
+      this.scars = [];
+      this.mouse = null;
+      this.resize();
+    }
+    load(map) {
+      this.fx = [];
+      this.scars = [];
+      this.drag = null;
+      this.mouse = null;
+      if (this.map !== map) {
+        this.map = map;
+        this.shade = canvas(W / 4, H / 4);
+        this.terrain = Art.makeTerrain(map);
+        this.miniBase = canvas(this.mini.width, this.mini.height);
+        const ctx = this.miniBase.getContext('2d', { alpha: false });
+        ctx.imageSmoothingQuality = 'high';
+        ctx.drawImage(this.terrain, 0, 0, this.mini.width, this.mini.height);
+        ctx.fillStyle = '#101b275c';
+        ctx.fillRect(0, 0, this.mini.width, this.mini.height);
+      }
+      this.home();
+    }
+    resize() {
+      this.w = this.field.clientWidth;
+      this.h = this.field.clientHeight;
+      this.dpr = Math.min(2, window.devicePixelRatio || 1);
+      this.field.width = Math.round(this.w * this.dpr);
+      this.field.height = Math.round(this.h * this.dpr);
+      this.unitScale = Math.min(this.w / 1065, this.h / 770);
+      this.focus(this.x, this.y);
+    }
+    focus(x, y) {
+      this.scale = clamp(
+        this.zoom * this.unitScale,
+        Math.max(this.w / W, this.h / H),
+        Math.max(2.4, this.unitScale * 2)
+      );
+      this.zoom = this.scale / this.unitScale;
+      const hw = this.w / this.scale / 2,
+        hh = this.h / this.scale / 2;
+      this.x = clamp(x, hw, W - hw);
+      this.y = clamp(y, hh, H - hh);
+      this.left = this.x - hw;
+      this.top = this.y - hh;
+    }
+    home() {
+      this.zoom = 1;
+      const x = 536,
+        y = 882 + this.map.offset;
+      this.focus(this.map.reverse ? W - x : x, this.map.reverse ? H - y : y);
+    }
+    magnify(factor, p = { x: this.w / 2, y: this.h / 2 }) {
+      const pt = this.world(p);
+      this.zoom *= factor;
+      this.focus(this.x, this.y);
+      this.focus(pt.x + (this.w / 2 - p.x) / this.scale, pt.y + (this.h / 2 - p.y) / this.scale);
+    }
+    world(p) {
+      return { x: this.left + p.x / this.scale, y: this.top + p.y / this.scale };
+    }
+    pick(game, p) {
+      if (!p) return null;
+      return game.entities
+        .filter((v) => contains(p, v) && game.visible(v))
+        .sort((a, b) => distance(p, a) - distance(p, b))[0];
+    }
+    visible(e, pad = 130) {
+      return (
+        e.x >= this.left - pad &&
+        e.x <= this.left + this.w / this.scale + pad &&
+        e.y >= this.top - pad &&
+        e.y <= this.top + this.h / this.scale + pad
+      );
+    }
+    pulse(p, tint = '#c4ff90') {
+      this.fx.push({ kind: 'mark', x: p.x, y: p.y, tint, t: 0, life: 0.72 });
+    }
+    effect(e) {
+      if (e.kind === 'boom') {
+        this.scars.push(e);
+        if (this.scars.length > 45) this.scars.shift();
+      }
+      if (!this.visible(e, 350)) return;
+      const life = { income: 1.55, ready: 1.55, boom: 1.1, shot: 0.22, emp: 1.4 }[e.kind];
+      if (life && (!['income', 'ready'].includes(e.kind) || !e.team)) this.fx.push({ ...e, t: 0, life });
+    }
+    minimap(game, selected) {
+      const c = this.m,
+        { box, oval, poly, line } = pencil(c);
+      c.drawImage(this.miniBase, 0, 0);
+      c.save();
+      c.scale(this.mini.width / W, this.mini.height / H);
+      for (const o of this.map.ore) {
+        poly('#ffc23e', o.x, o.y - 26, o.x + 25, o.y, o.x, o.y + 26, o.x - 25, o.y);
+      }
+      for (const v of game.entities) {
+        if (!game.visible(v)) continue;
+        const col = v.team ? '#ff5244' : '#48b6ff',
+          s = stats[v.type];
+        if (s.w) {
+          const w = s.w * 0.76,
+            h = s.h * 0.76;
+          box('#0e1315db', v.x - w / 2 - 5, v.y - h / 2 - 5, w + 10, h + 10);
+          box(col, v.x - w / 2, v.y - h / 2, w, h);
+          if (v.type === 'hq') {
+            line('white', 8, v.x - 22, v.y + 9, v.x, v.y - 11, v.x + 22, v.y + 9);
+          }
+        } else if (s.air) {
+          poly('#111b23', v.x + 36, v.y, v.x - 24, v.y - 25, v.x - 24, v.y + 25);
+          poly(col, v.x + 28, v.y, v.x - 18, v.y - 16, v.x - 18, v.y + 16);
+        } else {
+          oval('#11191c', v.x, v.y, 18, 18);
+          oval(selected.includes(v) ? '#b9ebff' : col, v.x, v.y, 13, 13);
+        }
+      }
+      if (game.fog) c.drawImage(this.shade, 0, 0, W, H);
+      for (const p of game.targets) {
+        const r = 48;
+        line('#30291f', 17, p.x, p.y - r, p.x + r, p.y, p.x, p.y + r, p.x - r, p.y, p.x, p.y - r);
+        line('#ffcf56', 10, p.x, p.y - r, p.x + r, p.y, p.x, p.y + r, p.x - r, p.y, p.x, p.y - r);
+      }
+      c.restore();
+      const k = this.mini.width / W;
+      const x = this.left * k + 2,
+        y = this.top * k + 2,
+        w = (this.w / this.scale) * k - 4,
+        h = (this.h / this.scale) * k - 4;
+      c.fillStyle = '#06111953';
+      c.beginPath();
+      c.rect(0, 0, this.mini.width, this.mini.height);
+      c.rect(x, y, w, h);
+      c.fill('evenodd');
+      c.lineWidth = 3;
+      c.strokeStyle = '#edf6f4e6';
+      c.strokeRect(x, y, w, h);
+      for (const u of [1, -1])
+        for (const v of [1, -1]) {
+          const a = x + (u < 0 ? w : 0),
+            b = y + (v < 0 ? h : 0);
+          line('#fff', 5, a + u * 17, b, a, b, a, b + v * 17);
+        }
+    }
+    environment(t) {
+      const c = this.c,
+        { oval, box } = pencil(c);
+      const { river, bridges } = this.map;
+      for (let i = 0; bridges.length && i < 170; i++) {
+        const y = (i * 179 + t * 12) % H,
+          x = river(y) + Math.sin(i * 10) * 46;
+        if (bridges.some((b) => Math.abs(b - y) < 68)) continue;
+        c.globalAlpha = 0.16 + 0.13 * Math.sin(t * 1.7 + i);
+        box('#cdf4e5', x, y, 6 + 6 * Math.sin(i), 1.5);
+      }
+      c.globalAlpha = 1;
+      for (const o of this.map.ore) {
+        for (let i = 0; i < 6; i++) {
+          const a = t * 0.8 + i * 13.4 + o.x;
+          const x = o.x + Math.sin(Math.floor(a) * 34.1) * 48,
+            y = o.y + Math.cos(Math.floor(a) * 22.03) * 28 - 8;
+          const r = Math.max(0, Math.sin((a % 1) * Math.PI) - 0.7) * 19;
+          box('#fff9bd', x - r, y - 1, r * 2, 2);
+          box('#fffceb', x - 1, y - r, 2, r * 2);
+        }
+      }
+      for (const e of this.scars) {
+        const r = e.big ? 62 : 28;
+        oval('#211b177d', e.x, e.y, r, r * 0.69);
+        oval('#130f10aa', e.x, e.y, r * 0.7, r * 0.48);
+        for (let j = 0; j < 19; j++)
+          box(
+            j % 2 ? '#534c3c' : '#2f2a23',
+            e.x + Math.cos(j * 3.4) * r * 0.7,
+            e.y + Math.sin(j * 7.3) * r * 0.53,
+            7,
+            5
+          );
+      }
+    }
+    plume(x, y, t, heavy = false) {
+      const { oval } = pencil(this.c);
+      for (let i = 0; i < 8; i++) {
+        const u = (t * 0.44 + i * 0.125) % 1;
+        this.c.globalAlpha = (1 - u) * 0.43;
+        oval(
+          heavy ? '#211f22' : '#ecebd8',
+          x + u * 22 + Math.sin(i + u * 4) * 5 * u,
+          y - u * 55,
+          4 + u * 11,
+          4 + u * 9
+        );
+      }
+      this.c.globalAlpha = 1;
+    }
+    visibility(game) {
+      const c = this.shade.getContext('2d');
+      c.save();
+      c.scale(0.25, 0.25);
+      c.clearRect(0, 0, W, H);
+      c.fillStyle = '#07152397';
+      c.fillRect(0, 0, W, H);
+      c.globalCompositeOperation = 'destination-out';
+      for (const v of game.entities) {
+        if (v.team || v.build) continue;
+        const r = game.sight(v);
+        const edge = c.createRadialGradient(v.x, v.y, r * 0.76, v.x, v.y, r + 30);
+        edge.addColorStop(0, '#000');
+        edge.addColorStop(1, '#0000');
+        c.fillStyle = edge;
+        c.fillRect(v.x - r - 30, v.y - r - 30, 2 * r + 60, 2 * r + 60);
+      }
+      c.restore();
+      this.c.drawImage(this.shade, 0, 0, W, H);
+    }
+    bomber(f) {
+      const c = this.c,
+        { poly, box, line, oval } = pencil(c);
+      c.save();
+      c.translate(f.x, f.y);
+      if (!f.dropped) {
+        c.strokeStyle = '#ffbc59';
+        c.lineWidth = 2;
+        c.setLineDash([8, 6]);
+        c.beginPath();
+        c.arc(0, 0, 118, 0, Math.PI * 2);
+        c.stroke();
+        c.setLineDash([]);
+      }
+      c.rotate(0.19);
+      c.translate((f.elapsed - 1.5) * 800, 0);
+      oval('#0c161e49', 38, 49, 70, 32);
+      for (const side of [-1, 1]) {
+        c.save();
+        c.scale(1, side);
+        const trail = c.createLinearGradient(-240, 0, -40, 0);
+        trail.addColorStop(0, '#ffffff00');
+        trail.addColorStop(1, '#ffffffb8');
+        poly(trail, -240, 29, -41, 31, -41, 34, -240, 39);
+        poly('#142132', -59, 7, -28, 7, -48, 36, -65, 33);
+        poly('#2c85d1', -54, 8, -34, 9, -48, 32, -61, 30);
+        poly('#16202c', -19, 6, 33, 6, -18, 90, -43, 86);
+        poly('#b7bdb6', -17, 7, 28, 7, -18, 86, -38, 84);
+        poly('#377bc4', -31, 63, -7, 63, -16, 78, -37, 78);
+        line('#f7f0dd', 2, -38, 78, -16, 78);
+        box('#263340', -30, 24, 51, 15);
+        box('#64798b', -23, 25, 42, 9);
+        box('#62a9d5', -23, 25, 8, 13);
+        box('#ffb336', -42, 30, 13, 4);
+        c.restore();
+      }
+      poly('#16202c', -68, -7, 31, -15, 61, -7, 70, 0, 61, 7, 31, 15, -68, 7);
+      poly('#9daeb1', -64, -5, 30, -12, 58, -5, 65, 0, 58, 5, 30, 12, -64, 5);
+      poly('#325787', 15, -8, 40, -7, 51, 0, 40, 7, 15, 8, 24, 0);
+      line('#84deef', 3, 33, -6, 46, 0, 33, 6);
+      box('#2c6faa', -51, -6, 18, 12);
+      box('#d5e7e8', -51, -5, 4, 10);
+      c.restore();
+    }
+    weather(t) {
+      const { biome } = this.map;
+      if (!['snow', 'ash'].includes(biome)) return;
+      const snow = biome === 'snow';
+      const { box } = pencil(this.c);
+      for (let k = 1; k < (snow ? 460 : 175); k++) {
+        const x = (k * 691.73 + t * 25 + 13 * Math.sin(t + k)) % W;
+        const y = (k * 235.37 + (t % H) * (snow ? 46 : -20) + H * 21) % H;
+        box(snow ? '#ffffffad' : '#ffb361af', x, y, 2 + (k % 3), 2);
+      }
+    }
+    marker(p, t, tint = '#ffce61') {
+      const c = this.c,
+        { poly } = pencil(c);
+      const y = p.y - (heights[p.type] || 28) - 27 + 4 * Math.sin(t * 3);
+      poly(
+        '#181a1b',
+        p.x - 14,
+        y - 5,
+        p.x,
+        y + 1,
+        p.x + 14,
+        y - 5,
+        p.x + 14,
+        y + 3,
+        p.x,
+        y + 11,
+        p.x - 14,
+        y + 3
+      );
+      poly(tint, p.x - 12, y - 3, p.x, y + 3, p.x + 12, y - 3, p.x + 12, y + 2, p.x, y + 9, p.x - 12, y + 2);
+    }
+    objectives(game, t) {
+      const c = this.c,
+        { box, oval, line } = pencil(c);
+      for (const p of game.relays) {
+        const color = p.secured ? '#58caff' : p.contested ? '#ff7357' : '#ffcd5c';
+        c.save();
+        c.translate(p.x, p.y);
+        oval(p.secured ? '#3399ff32' : '#ffc3422a', 0, 0, 100, 100);
+        c.strokeStyle = color;
+        c.lineWidth = 3;
+        c.beginPath();
+        c.arc(0, 0, 100, 0, Math.PI * 2);
+        c.stroke();
+        c.lineWidth = 7;
+        c.beginPath();
+        c.arc(0, 0, 92, -Math.PI / 2, Math.PI * (p.elapsed / 4 - 0.5));
+        c.stroke();
+        oval('#1d2225c9', 4, 3, 24, 12);
+        box('#262c31', -15, -10, 30, 15);
+        line('#d7dbcd', 5, -10, 0, 0, -38, 10, 0);
+        line('#b4bdb9', 3, -8, -12, 7, -25, -7, -25, 8, -12);
+        box(color, -5, -42, 10, 9);
+        box('#0a151de6', -47, 35, 94, 25);
+        c.fillStyle = color;
+        c.font = 'bold 13px -apple-system, sans-serif';
+        c.textAlign = 'center';
+        c.fillText(
+          p.secured ? 'Secured' : p.contested ? 'Contested' : 'Hold ' + Math.ceil(8 - p.elapsed) + 's',
+          0,
+          52
+        );
+        c.restore();
+      }
+      if (game.shield) {
+        const hq = game.owned(1, 'hq')[0];
+        if (hq) {
+          oval('#83dfff38', hq.x, hq.y - 32, 106, 110);
+          c.lineWidth = 3;
+          c.strokeStyle = '#8edfff';
+          c.beginPath();
+          c.arc(hq.x, hq.y - 32, 108, 0, Math.PI * 2);
+          c.stroke();
+        }
+      }
+    }
+    drawEntity(v, selected, hover, t) {
+      const c = this.c,
+        { box, oval, line } = pencil(c),
+        s = stats[v.type];
+      const col = color[v.team],
+        isBuilding = !!s.w;
+      c.save();
+      c.translate(Math.round(v.x), Math.round(v.y));
+      if (selected || hover) {
+        const tint = v.team ? '#ff6449' : selected ? '#93ecff' : '#ffffffcf';
+        c.lineWidth = 2;
+        c.strokeStyle = tint;
+        if (isBuilding) {
+          c.strokeRect(-s.w / 2 - 10, -s.h / 2 - 10, s.w + 20, s.h + 20);
+          if (v.type === 'tower') {
+            c.setLineDash([8, 8]);
+            c.beginPath();
+            c.arc(0, 0, s.range, 0, TAU);
+            c.stroke();
+            c.setLineDash([]);
+          }
+        } else {
+          const r = s.r + 11;
+          oval('#2142576e', 0, 0, r + 2, r * 0.74 + 1);
+          c.beginPath();
+          c.ellipse(0, 0, r, r * 0.74, 0, 0, TAU);
+          c.stroke();
+        }
+      }
+      if (v.build) c.globalAlpha = 0.52;
+      sprite(c, v, true, t);
+      c.globalAlpha = 1;
+      if (v.type === 'factory' && !v.build) {
+        this.plume(44, -95, t);
+        this.plume(61, -95, t + 0.54);
+      }
+      if (v.type === 'miner' && v.mining && v.mode !== 'hold') {
+        for (let k = 0; k < 7; k++) {
+          const a = k * 9.4 + t * 7;
+          box('#ffca4e', Math.sin(a) * 26, -14 - Math.cos(a * 1.2) * 13, 4, 3);
+        }
+      }
+      if (v.type === 'hq' && Math.cos(t * 4) > 0) {
+        oval('#ff512c4f', -54, -92, 8, 8);
+        oval('#fff4cf', -54, -92, 2, 2);
+      }
+      if (v.hp < s.hp * 0.44 && !v.build) this.plume(-3, isBuilding ? -60 : -13, t, true);
+      if (v.flash) {
+        const length = s.infantry ? 18 : v.type === 'gun' ? 54 : v.type === 'scout' ? 19 : 43;
+        const x = Math.cos(v.aim) * length,
+          y = Math.sin(v.aim) * length * 0.78 - (v.type === 'tower' ? 30 : 11);
+        const r = (12 * v.flash) / 0.14;
+        oval('#ff9e267c', x, y, r + 3, r + 3);
+        oval('#fff6ac', x, y, r * 0.8, r * 0.8);
+      }
+      const stripes = Ridge.rank(v);
+      for (let i = 0; i < stripes; i++) {
+        const y = -s.r - 7 - i * 5;
+        line('#1e2127', 5, -27, y, -22, y - 3, -17, y);
+        line('#ffcf53', 2.5, -27, y, -22, y - 3, -17, y);
+      }
+      if (selected || hover || v.hp < s.hp - 0.1 || v.build) {
+        const w = isBuilding ? 70 : 41,
+          y = isBuilding ? -heights[v.type] - 7 : -(s.r + 18);
+        const ratio = v.build ? 1 - v.build / s.time : v.hp / s.hp;
+        box('#121e20e3', -w / 2 - 2, y - 2, w + 4, 8);
+        box('#485250', -w / 2, y, w, 4);
+        box(v.build ? '#ffbb49' : ratio < 0.27 ? '#f0643d' : col, -w / 2, y, w * ratio, 4);
+        for (let j = 1; j < 4; j++) box('#10161b78', -w / 2 + (j * w) / 4, y, 1, 4);
+      }
+      c.restore();
+    }
+    effects(dt) {
+      const c = this.c,
+        { oval, line, poly } = pencil(c);
+      for (const e of this.fx) {
+        e.t += dt;
+        const a = clamp(e.t / e.life, 0, 1);
+        c.save();
+        c.translate(e.x, e.y);
+        c.globalAlpha = 1 - a;
+        if (e.kind === 'emp') {
+          c.strokeStyle = '#adf8ff';
+          c.lineWidth = 4;
+          c.beginPath();
+          c.arc(0, 0, 155 * Math.min(1, a * 3), 0, TAU);
+          c.fillStyle = '#4adfff4d';
+          c.fill();
+          c.stroke();
+          c.beginPath();
+          c.arc(0, 0, 155 * a, 0, TAU);
+          c.stroke();
+        } else if (e.kind === 'mark') {
+          c.strokeStyle = e.tint;
+          c.lineWidth = 2.5;
+          c.beginPath();
+          c.ellipse(0, 0, 12 + a * 23, 8 + a * 17, 0, 0, TAU);
+          c.stroke();
+          for (let j = 0; j < 4; j++) {
+            c.rotate(Math.PI / 2);
+            line(e.tint, 3, -5, 14 + a * 10, 0, 9 + a * 10, 5, 14 + a * 10);
+          }
+        } else if (e.kind === 'shot') {
+          const dx = e.toX - e.x,
+            dy = e.toY - e.y;
+          const r = Math.min(1, a * 1.8),
+            z = Math.max(0, r - 0.25);
+          const rise = e.type === 'tower' ? 31 : stats[e.type].air ? 18 : 12;
+          line('#ffb445', 3, dx * z, dy * z - rise, dx * r, dy * r - (e.airTarget ? 16 : 11));
+          line('#fff7c6', 1.5, dx * z, dy * z - rise, dx * r, dy * r - (e.airTarget ? 16 : 11));
+          if (r > 0.8) {
+            oval('#ff9221', dx, dy - 11, 14, 11);
+            oval('#ffe496', dx, dy - 13, 8, 8);
+          }
+        } else if (e.kind === 'boom') {
+          const size = e.big ? 72 : 33;
+          for (let i = 0; i < 20; i++) {
+            const x = Math.cos(i * 17) * size * a * 1.4,
+              y = Math.sin(i * 3.7) * size * a - a * 33;
+            const rad = size * (0.21 + (i % 3) * 0.11);
+            oval(a > 0.46 ? '#332f2a' : i % 2 ? '#ff791c' : '#ffbc42', x, y, rad, rad);
+            if (a < 0.4) oval('#fff098', x, y, rad * 0.7, rad * 0.7);
+          }
+        } else {
+          c.globalAlpha = Math.min(1, (1 - a) * 3);
+          c.textAlign = 'center';
+          c.lineWidth = 4;
+          c.strokeStyle = '#131d1f';
+          c.font = 'bold 17px -apple-system, sans-serif';
+          c.fillStyle = e.kind === 'income' ? '#ffcd58' : 'white';
+          const text = e.kind === 'income' ? '+' + e.amount : stats[e.type].name + ' ready';
+          c.strokeText(text, 0, -42 - a * 32);
+          c.fillText(text, 0, -42 - a * 32);
+        }
+        c.restore();
+      }
+      this.fx = this.fx.filter((e) => e.t < e.life);
+    }
+    draw(game, selected, placement, t, dt) {
+      const c = this.c,
+        { box } = pencil(c),
+        scale = this.dpr * this.scale;
+      c.setTransform(scale, 0, 0, scale, -this.left * scale, -this.top * scale);
+      c.drawImage(this.terrain, 0, 0);
+      this.environment(t);
+      this.objectives(game, t);
+      const low = game.power(0).low;
+      const mobile = game.base();
+      if (mobile?.type === 'mobile') {
+        const free = !game.placement('hq', mobile, 0, mobile);
+        const { w, h } = stats.hq;
+        c.save();
+        c.translate(mobile.x, mobile.y);
+        c.fillStyle = free ? '#79ff7b22' : '#eb483c44';
+        c.strokeStyle = free ? '#97ff92' : '#ff6b48';
+        c.setLineDash([8, 4]);
+        c.lineWidth = 2;
+        c.fillRect(-w / 2, -h / 2, w, h);
+        c.strokeRect(-w / 2, -h / 2, w, h);
+        c.restore();
+      }
+      for (const v of selected) {
+        if (v.rally) {
+          c.save();
+          c.setLineDash([6, 5]);
+          c.lineWidth = 2;
+          c.strokeStyle = '#96f5ff';
+          c.beginPath();
+          c.moveTo(v.x, v.y);
+          c.lineTo(v.rally.x, v.rally.y);
+          c.stroke();
+          c.restore();
+          this.marker(v.rally, t, '#84e5ff');
+        }
+      }
+      const p = this.mouse ? this.world(this.mouse) : null;
+      const hovered = this.pick(game, p);
+      const things = game.entities
+        .filter((e) => this.visible(e) && game.visible(e))
+        .sort((a, b) => Number(!!stats[a.type].air) - Number(!!stats[b.type].air) || a.y - b.y);
+      for (const v of things) this.drawEntity(v, selected.includes(v), v === hovered && !placement, t);
+      for (const v of things) {
+        if (v.disabledUntil > game.time) {
+          c.strokeStyle = '#8af6ff';
+          c.lineWidth = 2;
+          c.beginPath();
+          c.ellipse(v.x, v.y - 4, (stats[v.type].w || 50) * 0.65, 24 + 3 * Math.sin(t * 8), 0, 0, TAU);
+          c.stroke();
+          c.fillStyle = '#d8ffff';
+          c.font = 'bold 15px Menlo,monospace';
+          c.fillText('EMP ' + Math.ceil(v.disabledUntil - game.time), v.x - 22, v.y - 38);
+        } else if (v.repairing || (!v.team && low && v.type === 'tower')) {
+          c.font = 'bold 23px -apple-system, sans-serif';
+          c.fillStyle = v.repairing ? '#93ffb0' : '#ffd05b';
+          c.fillText(v.repairing ? '+' : '⚡', v.x - 7, v.y - heights[v.type] + 12);
+        }
+      }
+      if (game.fog) this.visibility(game);
+      for (const p of game.targets) if (p.team === 1 || !p.type) this.marker(p, t);
+      this.effects(dt);
+      if (game.flight) this.bomber(game.flight);
+      this.weather(t);
+      if ((placement === 'strike' || placement === 'emp') && p) {
+        c.save();
+        c.lineWidth = 2;
+        c.strokeStyle = placement === 'emp' ? '#92f1ff' : '#ffd069';
+        c.beginPath();
+        c.arc(p.x, p.y, placement === 'emp' ? 155 : 118, 0, TAU);
+        c.stroke();
+        c.fillStyle = placement === 'emp' ? '#48dfff38' : '#f5a33438';
+        c.fill();
+        c.restore();
+      } else if (placement && p) {
+        const s = stats[placement],
+          site = game.site(placement, p),
+          error = game.placement(placement, site);
+        c.save();
+        c.strokeStyle = '#9aedff80';
+        c.lineWidth = 2;
+        c.setLineDash([9, 7]);
+        for (const v of game.owned(0))
+          if (stats[v.type].w && !v.build) {
+            c.beginPath();
+            c.arc(v.x, v.y, BUILD_RANGE, 0, TAU);
+            c.stroke();
+          }
+        c.translate(site.x, site.y);
+        c.setLineDash([]);
+        c.strokeStyle = error ? '#ff6b48' : '#97ff92';
+        box(error ? '#eb483c55' : '#79ff7b55', -s.w / 2 - 4, -s.h / 2 - 4, s.w + 8, s.h + 8);
+        c.strokeRect(-s.w / 2 - 4, -s.h / 2 - 4, s.w + 8, s.h + 8);
+        if (s.range) {
+          c.beginPath();
+          c.arc(0, 0, s.range, 0, TAU);
+          c.stroke();
+        }
+        c.globalAlpha = 0.72;
+        sprite(c, { type: placement, team: 0, aim: -0.3 });
+        c.restore();
+      }
+      if (this.drag) {
+        const { start, end } = this.drag;
+        c.fillStyle = '#84dcff33';
+        c.strokeStyle = '#bcf1ff';
+        c.lineWidth = 1.5 / this.scale;
+        c.fillRect(start.x, start.y, end.x - start.x, end.y - start.y);
+        c.strokeRect(start.x, start.y, end.x - start.x, end.y - start.y);
+      }
+      this.minimap(game, selected);
+    }
+  }
+  Art.Battlefield = Battlefield;
+})();
