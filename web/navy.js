@@ -107,7 +107,7 @@
       time: 9,
       supply: 2,
       speed: 105,
-      info: 'Select up to four nearby ground troops and click the craft. Click land with a loaded craft to disembark.',
+      info: 'Select up to four nearby troops, then the craft. Choose a landing spot to disembark.',
     },
     carrier: {
       name: 'Carrier',
@@ -123,7 +123,7 @@
       reload: 14,
       slots: 6,
       wing: ['gunship', 'gunship'],
-      info: 'Six berths, two gunships included. Press C to select. Click the carrier with aircraft selected to dock.',
+      info: 'Six berths, two gunships included. Select aircraft, then the carrier to dock.',
     },
     freighter: {
       name: 'Freighter',
@@ -238,7 +238,7 @@
       goal: 'landing',
       objective: 'Land troops and secure the relay',
       brief:
-        'Clear the island with cruisers. Press L, choose Load nearby, then click the island relay. Hold it with ground troops for 8 seconds.',
+        'Clear the island with cruisers. Select your landing craft, choose Load nearby, then select the relay. Hold it with troops for 8 seconds.',
       victory: 'The beachhead is secure. Our supply convoy needs an escort through the blockade.',
       baseY: 873,
       cash: 2250,
@@ -293,7 +293,7 @@
       goal: 'armada',
       objective: 'Sink the flagship, take the relay and destroy HQ',
       brief:
-        'Sink the marked carrier and land troops on the island relay to disable the HQ shield. Press C to command your carrier. Escort it and bombard HQ from the coast.',
+        'Sink the marked carrier and land troops on the island relay to disable the HQ shield. Escort your carrier and bombard HQ from the coast.',
       victory:
         'The fortress has fallen. Your fleet controls the sea and the last Pact garrison has surrendered.',
       baseY: 800,

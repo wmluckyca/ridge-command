@@ -4,28 +4,27 @@
 
 *Mine the copper. Hold the bridges. Break the Pact.*
 
-Ridge Command is a single-player real-time strategy game for desktop browsers. Command tanks, aircraft and ships against the Ember Pact in the **18-mission Copper Ridge campaign**, or set up a custom skirmish against the computer.
+Ridge Command is a single-player real-time strategy game for desktop, tablet and phone browsers. Command tanks, aircraft and ships against the Ember Pact in the **18-mission Copper Ridge campaign**, or set up a custom skirmish against the computer.
 
 [![Chapter III gameplay. Destroyers defend a buoy, a landing craft delivers tanks to an island, and warships escort three freighters.](docs/media/chapter-iii.gif)](docs/media/ridge-command-naval-campaign.mp4?raw=1)
 
 **[Chapter III gameplay demo with sound](docs/media/ridge-command-naval-campaign.mp4?raw=1)** · All six naval missions in 30 seconds · 720p MP4
 
-[How to play](#play-in-a-desktop-browser) · [Naval missions](#naval-missions-in-chapter-iii) · [Carrier controls](#fly-from-a-carrier) · [First 12 missions](#chapters-i-and-ii) · [Controls](#controls)
+[How to play](#play-in-a-browser) · [Phones and tablets](#phones-and-tablets) · [Naval missions](#naval-missions-in-chapter-iii) · [Carrier controls](#fly-from-a-carrier) · [First 12 missions](#chapters-i-and-ii) · [Controls](#controls)
 
-## Play in a desktop browser
+## Play in a browser
 
-**Online** — [Open the game](https://wmluckyca.github.io/ridge-command/) in a desktop browser. No installation or account required.
+**Online** — [Open the game](https://wmluckyca.github.io/ridge-command/). Turn your phone or iPad sideways to play in landscape. No installation or account required.
 
-**Offline** — [Download the ZIP](https://github.com/wmluckyca/ridge-command/archive/refs/heads/main.zip) and extract the entire archive, or clone the repository. Double-click **`index.html`** in the project folder. Keep `web/` next to it. All missions, skirmishes and sound effects work without a build or local server.
+**Offline on desktop** — [Download the ZIP](https://github.com/wmluckyca/ridge-command/archive/refs/heads/main.zip) and extract the entire archive, or clone the repository. Double-click **`index.html`** in the project folder. Keep `web/` next to it. All missions, skirmishes and sound effects work without a build or local server.
 
-Choose **Campaign**. Start with **01 Ridgeline** to learn the basics or choose **13–18 → 13 Coastal Patrol** to command a fleet. Click **Start Mission**.
-
-Use a keyboard and mouse or trackpad. The controls are designed for a desktop window of at least 940 × 600 pixels. Some controls fall outside the screen on phones.
+Choose **Campaign**. Start with **01 Ridgeline** to learn the basics or choose **13–18 → 13 Coastal Patrol** to command a fleet. Select **Start Mission**.
 
 | Platform | Browsers to try | Playtest status |
 | --- | --- | --- |
 | Windows | Edge or Chrome | Confirmed playable |
 | macOS | Chrome, Firefox or Safari | Tested in Chrome, Firefox and WebKit |
+| iPad and phones | Safari or Chrome in landscape | Tested with touch emulation in WebKit and Chrome. Physical devices unverified. |
 | Linux | Firefox or Chrome | Untested |
 
 All 18 battlefields are available immediately. Choose **01–06**, **07–12** or **13–18** above the mission list. The briefing shows your starting forces and known enemy positions. Your first order or purchase starts the clock.
@@ -37,11 +36,27 @@ All 18 battlefields are available immediately. Choose **01–06**, **07–12** o
 
 </details>
 
-Click **Test sound** in the top right of mission selection to hear two radar pings. In battle, **M** toggles sound effects. Turning sound back on plays the same two pings. You’ll also hear deployment, commands, unit production and combat. There is no background music.
+Select **Test sound** in the top right of mission selection to hear two radar pings. In battle, the speaker button or **M** toggles sound effects. Turning sound back on plays the same two pings. You’ll also hear deployment, commands, unit production and combat. There is no background music.
 
 **Campaign** records your best clear on each map. Choose **Next mission** after a win to move on. **Skirmish** lets you fight for the enemy HQ on any map. In both modes, losing your own HQ ends the battle.
 
 Cadet gives you 500 extra copper, more time between attacks and less incoming damage. Veteran sends stronger attacks more often. With **Fog of war** enabled, you need a spotter to see enemy troops. Scouts see farther than other units.
+
+### Phones and tablets
+
+![Ridgeline in landscape on a phone-sized screen. Five units are selected. The minimap, Base, Army and Build & train controls sit on the right.](docs/media/phone-landscape.jpg)
+
+| To do this | Touch control |
+| --- | --- |
+| Select units | Tap one unit or drag a box with one finger. Hold a unit to see its health and details. |
+| Move or attack | Tap the ground or an enemy. For **Attack move**, tap the command and then a destination. |
+| Explore the map | Drag with two fingers to pan. Pinch to zoom. Tap or drag the minimap to jump across the battlefield. |
+| Build and train | On smaller screens, tap **Build & train** to open production and **Back to map** to close it. Larger tablets keep production visible. Hold a card for details. |
+| Place a building | Choose a building, then tap a site or drag to preview it and lift your finger to place it. Tap the gold prompt to cancel. |
+| Manage the queue | Hold a slot to pause or resume it. Tap the slot to cancel and refund the order. |
+| Command ships | Use **Fleet**, **Landing** or **Carrier** below the minimap. Select a carrier to launch or recall aircraft. |
+
+Tap **?** for help. Turning your device upright pauses a running battle. Turn it sideways and tap **Resume** to continue.
 
 ## Naval missions in Chapter III
 
@@ -75,7 +90,7 @@ Press **N** to select your combat ships and aircraft. Aircraft returning to a ca
 
 ### Fly from a carrier
 
-Try **18 Final Armada** and press **C** to focus on your carrier. It starts with two gunships and has room for six aircraft. The deck shows the aircraft aboard. Each aircraft in flight keeps its slot.
+Try **18 Final Armada** and tap **Carrier** or press **C** to focus on your carrier. It starts with two gunships and has room for six aircraft. The deck shows the aircraft aboard. Each aircraft in flight keeps its slot.
 
 ![Five aircraft on the carrier deck and one interceptor in flight. The six slots show which aircraft are ready and which one is flying.](docs/media/carrier-controls.jpg)
 
@@ -136,6 +151,8 @@ The **Air** tab contains the helipad, aircraft and radar. Gunships fly over obst
 
 ## Controls
 
+Use a mouse or trackpad and keyboard on desktop. See [Phones and tablets](#phones-and-tablets) for touch controls.
+
 | Action | Controls |
 | --- | --- |
 | Select | Click a friendly unit or drag a box. Shift-click to change the group. Double-click to select that type on screen. |
@@ -174,7 +191,7 @@ Battles saved before the terrain update keep their original routes and base posi
 
 The root `index.html` opens `web/index.html`. The [`web/`](web/) folder contains the entire game, including the JavaScript simulation, Canvas renderer, maps and sound effects.
 
-Run `node --test tests/*.test.cjs` with Node 18 or newer to test gameplay and sound. Run `node tools/make-effects.cjs` to regenerate the WAV files. No npm dependencies are required.
+Run `node --test tests/*.test.cjs` with Node 18 or newer to test gameplay, touch controls and sound. Run `node tools/make-effects.cjs` to regenerate the WAV files. No npm dependencies are required.
 
 ## License and credits
 

@@ -2,13 +2,14 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta
       http-equiv="Content-Security-Policy"
       content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'none'"
     />
     <title>Ridge Command</title>
     <link rel="stylesheet" href="style.css" />
+    <link rel="stylesheet" href="touch.css" />
     <script defer src="navy.js"></script>
     <script defer src="campaign.js"></script>
     <script defer src="engine.js"></script>
@@ -19,6 +20,7 @@
     <script defer src="view.js"></script>
     <script defer src="audio.js"></script>
     <script defer src="operations.js"></script>
+    <script defer src="touch.js"></script>
     <script defer src="game.js"></script>
   </head>
   <body>
@@ -79,6 +81,14 @@
       <symbol id="minus" viewBox="0 0 24 24"><path d="M5 12h14" /></symbol>
       <symbol id="plus" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14" /></symbol>
     </svg>
+    <section id="rotate" role="status" hidden>
+      <svg viewBox="0 0 64 64" aria-hidden="true">
+        <rect x="6" y="24" width="52" height="31" rx="5" />
+        <path d="M51 37v5M16 17A21 21 0 0 1 50 14m-10 0h11V3" />
+      </svg>
+      <h2>Ridge Command</h2>
+      <p>Turn your device sideways to play.</p>
+    </section>
     <section id="operations" aria-label="Mission selection">
       <div id="command-bar">
         <div id="brand">
@@ -207,7 +217,7 @@
       <section id="battle">
         <canvas
           id="field"
-          aria-label="Battlefield. Select or drag over your vehicles, then click a destination or an enemy."
+          aria-label="Battlefield. Select or drag over your vehicles, then choose a destination or an enemy."
         ></canvas>
         <button id="support" title="Airstrike (B) · Hits enemies after 1.5 seconds. Requires power.">
           <svg viewBox="0 0 24 24">
@@ -224,7 +234,7 @@
         </button>
         <button id="speed" title="Change game speed" aria-label="Game speed">1×</button>
         <div id="toast" role="status" hidden></div>
-        <div id="instruction" hidden></div>
+        <button id="instruction" hidden></button>
         <div id="selection">
           <div id="group"></div>
           <div id="description"><strong id="selected"></strong><span id="hint"></span></div>
@@ -276,6 +286,8 @@
               <svg><use href="#army-icon" /></svg>Army <kbd>F</kbd>
             </button>
             <button id="fleet" title="Select combat ships and aircraft" hidden>Fleet <kbd>N</kbd></button>
+            <button id="landing" class="touch-only" title="Select the next landing craft">Landing</button>
+            <button id="carrier" class="touch-only" title="Select the next carrier">Carrier</button>
           </div>
         </section>
         <section id="production">
@@ -310,6 +322,9 @@
           </h2>
           <div id="queue"></div>
         </section>
+        <button id="workshop" aria-controls="production jobs" aria-expanded="false">
+          <span id="panel-label">Build &amp; train</span><b id="pending" hidden></b>
+        </button>
       </aside>
     </main>
     <div id="tooltip" hidden></div>
@@ -318,11 +333,23 @@
       <h3 id="heading"></h3>
       <p id="detail"></p>
       <div id="manual" hidden>
-        <p>
+        <p class="touch-only">
+          <b>Tap</b> a unit to select it, then tap terrain to move or an enemy to attack.
+          Drag a box to select a group. Hold a unit for details.
+          <b>Drag with two fingers</b> to pan and pinch to zoom. Tap the minimap to jump or the objective
+          to locate each target.
+        </p>
+        <p class="touch-only">
+          If you start with a mobile base, choose <b>Deploy HQ</b>. Hold a production card for details.
+          Tap to train or choose a building, then drag on the ground to preview its location and
+          release to place it. Tap the gold prompt to cancel.
+          Hold a queue slot to pause or resume it. Tap the slot for a refund.
+        </p>
+        <p class="desktop-only">
           Your first order starts the clock. Click the objective to locate each target. Keep your HQ alive.
           With a <b>mobile HQ</b>, press D to deploy, then build a generator, refinery and factory.
         </p>
-        <p>
+        <p class="desktop-only">
           Select a harvester and click copper to reroute it. <b>Shift-click</b> to train up to five units.
           Click a queue slot for a refund or right-click to pause and resume it.
         </p>
@@ -332,13 +359,14 @@
         </p>
         <p id="naval-help" hidden>
           <b>Navy</b> builds ships and coastal defenses. Place shipyards on the shoreline.
-          Press <b>N</b> for the fleet, <b>L</b> for a landing craft. Load nearby troops, then click
-          land to disembark. Destroyers and powered sonar reveal subs.
-          <br /><br /><b>C</b> selects a carrier. To dock, select gunships or interceptors and click the ship.
-          Click a slot to launch one aircraft or <b>Launch</b> for all ready aircraft.
+          <span class="desktop-only">Press <b>N</b> for the fleet, <b>L</b> for a landing craft and <b>C</b> for a carrier.</span>
+          <span class="touch-only">Use <b>Fleet</b>, <b>Landing</b> and <b>Carrier</b> below the minimap.</span>
+          Load nearby troops, then select land to disembark. Destroyers and powered sonar reveal subs.
+          <br /><br />To dock, select gunships or interceptors and then the ship.
+          Choose a slot to launch one aircraft or <b>Launch</b> for all ready aircraft.
           <b>Recall</b> brings them home for repairs. Switch <b>Auto</b> back on to resume automatic launches.
         </p>
-        <div class="keys">
+        <div class="keys desktop-only">
           <span>Select</span><b>Click or drag a box · Shift to add</b> <span>Move or attack</span
           ><b>Click terrain or an enemy</b> <span>Attack move</span><b>A then click terrain</b>
           <span>Pan</span><b>Scroll · Arrows · Drag minimap</b> <span>Zoom</span><b>Pinch · + / −</b>

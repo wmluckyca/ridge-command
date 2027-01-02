@@ -71,6 +71,7 @@
       this.field.width = Math.round(this.w * this.dpr);
       this.field.height = Math.round(this.h * this.dpr);
       this.unitScale = Math.min(this.w / 1065, this.h / 770);
+      if (this.h < 540) this.unitScale = Math.min(this.w / 805, this.h / 545);
       this.focus(this.x, this.y);
     }
     focus(x, y) {
@@ -93,8 +94,8 @@
       const sign = this.map.reverse ? -1 : 1;
       this.focus(hq.x + 260 * sign, hq.y + 87 * sign);
     }
-    magnify(factor, p = { x: this.w / 2, y: this.h / 2 }) {
-      const pt = this.world(p);
+    magnify(factor, p = { x: this.w / 2, y: this.h / 2 }, from = p) {
+      const pt = this.world(from);
       this.zoom *= factor;
       this.focus(this.x, this.y);
       this.focus(pt.x + (this.w / 2 - p.x) / this.scale, pt.y + (this.h / 2 - p.y) / this.scale);
@@ -102,10 +103,15 @@
     world(p) {
       return { x: this.left + p.x / this.scale, y: this.top + p.y / this.scale };
     }
-    pick(game, p) {
+    pick(game, p, touch = false) {
       if (!p) return null;
-      return game.entities
+      const hit = game.entities
         .filter((v) => contains(p, v) && game.visible(v))
+        .sort((a, b) => distance(p, a) - distance(p, b))[0];
+      if (hit || !touch) return hit;
+      // Give small mobile units a larger tap area without stealing a direct hit.
+      return game.entities
+        .filter((v) => stats[v.type].speed && distance(p, v) * this.scale < 18 && game.visible(v))
         .sort((a, b) => distance(p, a) - distance(p, b))[0];
     }
     visible(e, pad = 130) {

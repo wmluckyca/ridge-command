@@ -413,7 +413,7 @@
       convoy: true,
       objective: 'Deploy and destroy the enemy HQ',
       brief:
-        'Deploy your mobile HQ with D. Build a generator, a refinery near copper and a factory. Follow the coast east and destroy the enemy HQ.',
+        'Choose Deploy HQ. Build a generator, a refinery near copper and a factory. Follow the coast east and destroy the enemy HQ.',
       victory: 'The northern road is open. The Pact is moving its ore reserves into the quarry.',
       offset: -92,
       cash: 2800,
@@ -627,7 +627,7 @@
       deadline: 270,
       objective: 'Deliver 5,600 in 4:30, including 1,400 from the marked mine',
       brief:
-        'Deliver 5,600 copper in 4:30, including 1,400 from the marked mine. Clear the sentry, then select a harvester and click the marked copper.',
+        'Deliver 5,600 copper in 4:30, including 1,400 from the marked mine. Clear the sentry, then send a harvester to the marked copper.',
       victory: 'The convoy beat the dust storm. The ridge guard has the supplies for one final push.',
       offset: -264,
       cash: 1550,
@@ -929,7 +929,7 @@
         bend: -78,
         width: 86,
         brief:
-          'Deploy your mobile HQ with D. Build a generator, a refinery near copper and a factory. Cross either bridge and destroy the enemy HQ.',
+          'Choose Deploy HQ. Build a generator, a refinery near copper and a factory. Cross either bridge and destroy the enemy HQ.',
         ore: [
           [130, 939],
           [652, 376],

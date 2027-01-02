@@ -604,7 +604,7 @@
       return this.owned(1, 'hq');
     }
     objective() {
-      if (this.base()?.type === 'mobile') return 'Deploy mobile HQ · D';
+      if (this.base()?.type === 'mobile') return 'Deploy mobile HQ';
       switch (this.goal) {
         case 'patrol':
           return 'Buoys secured · ' + (3 - this.targets.length) + ' / 3';
@@ -854,7 +854,7 @@
       const required = this.requirement(type, team);
       if (required)
         return required === 'mobile'
-          ? 'Deploy your mobile HQ with D'
+          ? 'Deploy your mobile HQ first'
           : 'Build a ' + stats[required].name.toLowerCase() + ' first';
       if (this.cash[team] < s.cost) return 'Need more copper';
       if (this.used(team) + s.supply > this.capacity(team)) return 'Supply limit reached. Build a depot';
@@ -873,7 +873,7 @@
       const required = !mobile && this.requirement(type, team);
       if (required)
         return required === 'mobile'
-          ? 'Deploy your mobile HQ with D'
+          ? 'Deploy your mobile HQ first'
           : 'Build a ' + stats[required].name.toLowerCase() + ' first';
       const { water, onBridge, ore } = this.map;
       if (this.relays.some((r) => distance(r, p) < 135)) return 'Keep the relay clear';

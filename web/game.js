@@ -7,6 +7,19 @@
     map = $('map'),
     modal = $('modal');
   const view = new Art.Battlefield(field, map);
+  const workshop = $('workshop');
+  const touchUI = () => document.body.classList.contains('touch-ui');
+  const panelOpen = () => workshop.getAttribute('aria-expanded') === 'true';
+  function panel(open) {
+    open = open && workshop.offsetWidth > 0;
+    workshop.setAttribute('aria-expanded', String(open));
+    $('panel-label').textContent = open ? 'Back to map' : 'Build & train';
+    $('tooltip').hidden = true;
+  }
+  workshop.onclick = () => {
+    cancel();
+    panel(!panelOpen());
+  };
   let game,
     selected = [],
     started = false,
@@ -56,8 +69,15 @@
     attackMove = false;
     $('attack').classList.remove('active');
     $('instruction').hidden = true;
+    if (touchUI()) view.mouse = null;
     document.querySelectorAll('.chosen').forEach((e) => e.classList.remove('chosen'));
   }
+  function promptOrder(message) {
+    panel(false);
+    $('instruction').textContent = message + (touchUI() ? ' · Tap to cancel' : ' · Esc to cancel');
+    $('instruction').hidden = false;
+  }
+  $('instruction').onclick = cancel;
   function select(list) {
     cancel();
     selected = Array.from(new Set(list));
@@ -69,7 +89,7 @@
     if (!flight.length) return;
     started = true;
     select(flight);
-    toast('Aircraft selected · Click a target or destination');
+    toast('Aircraft selected · Choose a target or destination');
   }
   const berths = Array.from({ length: stats.carrier.slots }, () => {
     const slot = document.createElement('button');
@@ -85,8 +105,8 @@
     $('hint').textContent = disabled
       ? 'Flight deck disabled by EMP'
       : wing.includes(null)
-        ? 'Select aircraft and click the ship to dock'
-        : 'Click a slot to launch or select one aircraft';
+        ? 'Select aircraft, then the ship to dock'
+        : 'Choose a slot to launch or select one aircraft';
     $('launch').disabled = disabled || !ship.hangar.some((u) => u.cooldown <= 0);
     $('recall').disabled = !flying.some((u) => u.mode !== 'dock');
     $('auto-launch').setAttribute('aria-pressed', String(!ship.hold));
@@ -103,7 +123,7 @@
       if (!u) {
         slot.disabled = true;
         slot.lastChild.textContent = 'Free';
-        slot.title = 'Select a gunship or interceptor and click this carrier';
+        slot.title = 'Select a gunship or interceptor, then this carrier';
         slot.setAttribute('aria-label', 'Free berth ' + (i + 1));
         slot.removeAttribute('data-state');
         slot.style.removeProperty('--hp');
@@ -174,27 +194,29 @@
           : selected.length + ' units selected'
         : 'Select your units';
       $('hint').textContent = !first
-        ? 'Click a unit or drag a box'
+        ? 'Select a unit or drag a box'
         : first.build
           ? 'Under construction'
           : selected.length === 1 && !stats[first.type].speed
             ? stats[first.type].info
             : selected.length === 1 && first.type === 'miner'
-              ? 'Click copper to harvest'
+              ? 'Select copper to harvest'
               : first.type === 'mobile'
                 ? 'Move to clear ground or deploy here'
                 : selected.length === 1 && rank(first)
                   ? 'Rank ' + rank(first) + ' · +' + rank(first) * 12 + '% damage'
-                  : 'Click to move or attack';
+                  : 'Choose a destination or target';
       const craft = selected.length === 1 && first?.type === 'landing';
       $('board').hidden = !craft || first.cargo.length >= 4;
       if (craft) {
         $('selected').textContent = 'Landing craft · ' + first.cargo.length + ' / 4';
         $('hint').textContent = first.cargo.length
-          ? 'Click land to disembark'
+          ? 'Choose land to disembark'
           : 'Move near ground troops to load';
       } else if (first && game.map.naval && selected.every((v) => stats[v.type].air)) {
-        $('hint').textContent = 'Click a carrier to dock · C selects the ship';
+        $('hint').textContent = touchUI()
+          ? 'Tap a carrier to dock'
+          : 'Click a carrier to dock · C selects the ship';
       } else if (first && selected.length === 1 && (stats[first.type].ship || first.type === 'sonar')) {
         $('hint').textContent = stats[first.type].info;
       }
@@ -212,11 +234,13 @@
     }
     if (singleCarrier) deckHUD(carrier);
   }
-  function openTab(name) {
+  function openTab(name, reveal = true) {
     cancel();
+    if (reveal) panel(true);
     tab = name;
     for (const id of Object.keys(tabs)) $(id).classList.toggle('active', name === id);
     $('catalog').replaceChildren();
+    $('catalog').scrollTop = 0;
     $('catalog').classList.toggle('air', name === 'air');
     $('catalog').classList.toggle('navy', name === 'navy');
     const catalog = tabs[tab];
@@ -246,7 +270,8 @@
           if (need === 'mobile') {
             select([game.base()]);
             view.focus(game.base().x, game.base().y);
-            toast('Press D to deploy your mobile HQ');
+            panel(false);
+            toast('Choose Deploy HQ to set up your base');
           } else {
             const building = game.owned(0, need).find((e) => e.build);
             if (building) toast(stats[need].name + ' ready in ' + Math.ceil(building.build) + 's');
@@ -267,11 +292,11 @@
           }
           placing = type;
           button.classList.add('chosen');
-          $('instruction').textContent =
+          promptOrder(
             type === 'shipyard'
-              ? 'Place on the shoreline near your base · Esc to cancel'
-              : 'Place ' + s.name + '  ·  Click clear ground near your base  ·  Esc to cancel';
-          $('instruction').hidden = false;
+              ? 'Place on the shoreline near your base'
+              : 'Place ' + s.name + ' on clear ground near your base'
+          );
         } else {
           const batch = event.shiftKey ? 5 : 1;
           for (let n = 0; n < batch; n++) {
@@ -287,7 +312,7 @@
         sound('click');
         hud();
       };
-      button.onpointerenter = () => {
+      function describe() {
         const tip = $('tooltip'),
           rect = button.getBoundingClientRect();
         const need = game.requirement(type);
@@ -309,10 +334,16 @@
               : '') +
           '</small>';
         tip.hidden = false;
-        tip.style.top = Math.min(innerHeight - tip.offsetHeight - 8, rect.top) + 'px';
-        tip.style.right = innerWidth - $('battle').clientWidth + 10 + 'px';
+        tip.style.top = Math.max(6, Math.min(innerHeight - tip.offsetHeight - 8, rect.top)) + 'px';
+        tip.style.right = innerWidth - $('production').getBoundingClientRect().left + 10 + 'px';
+      }
+      button.onpointerenter = (e) => {
+        if (e.pointerType !== 'touch') describe();
       };
-      button.onpointerleave = () => ($('tooltip').hidden = true);
+      button.onpointerleave = (e) => {
+        if (e.pointerType !== 'touch') $('tooltip').hidden = true;
+      };
+      TouchControls.onHold(button, describe);
       $('catalog').append(button);
     });
     $('tooltip').hidden = true;
@@ -325,6 +356,8 @@
       queueKey = key;
       $('queue').replaceChildren();
       $('count').textContent = jobs.length + ' / 8';
+      $('pending').hidden = !jobs.length;
+      $('pending').textContent = jobs.length;
       for (let i = 0; i < Math.max(jobs.length, 5); i++) {
         const e = document.createElement(jobs[i] ? 'button' : 'div');
         e.className = 'slot ' + (jobs[i] ? 'filled' : 'empty');
@@ -338,13 +371,18 @@
             sound('click');
             jobsHUD();
           };
-          e.oncontextmenu = (event) => {
-            event.preventDefault();
+          const toggleJob = () => {
             const current = game.queue[0][i];
             if (current) current.paused = !current.paused;
             sound('click');
             jobsHUD();
           };
+          e.oncontextmenu = (event) => {
+            event.preventDefault();
+            if (event.pointerType === 'touch' || event.sourceCapabilities?.firesTouchEvents) return;
+            toggleJob();
+          };
+          TouchControls.onHold(e, toggleJob);
         }
         $('queue').append(e);
       }
@@ -437,18 +475,21 @@
       ? 'Skirmish'
       : Operations.number(index) + ' / ' + game.mission.role;
     view.load(game.map);
+    panel(false);
     const mobile = game.base().type === 'mobile';
     $('navy').hidden = $('fleet').hidden = $('naval-help').hidden = !game.map.naval;
     $('army').title = game.map.naval ? 'Select ground combat units' : 'Select all combat units';
     $('tabs').classList.toggle('maritime', !!game.map.naval);
     select(mobile ? [game.base()] : game.owned(0).filter(game.map.naval ? fleetUnit : combatVehicle));
-    openTab(mobile ? 'buildings' : game.map.naval ? 'navy' : 'units');
+    openTab(mobile ? 'buildings' : game.map.naval ? 'navy' : 'units', false);
     if (modal.open) modal.close();
     hud();
     view.draw(game, selected, null, 0, 0);
     if (saved) show('pause');
   }
   function missionsMenu(next = false) {
+    gestures.cancel();
+    panel(false);
     saveBattle();
     keys.clear();
     cancel();
@@ -459,6 +500,8 @@
     Operations.show(game, next);
   }
   function show(state) {
+    gestures.cancel();
+    panel(false);
     dialogState = state;
     down = null;
     view.drag = null;
@@ -567,10 +610,10 @@
     started = true;
     select([boat]);
     sound('launch');
-    toast('Troops aboard · Click land to disembark');
+    toast('Troops aboard · Choose land to disembark');
     hud();
   }
-  function order(p, right = false, shift = false) {
+  function order(p, right = false, shift = false, touch = false) {
     if (placing) {
       if (right) {
         cancel();
@@ -599,7 +642,7 @@
       hud();
       return;
     }
-    const target = view.pick(game, p);
+    const target = view.pick(game, p, touch);
     const first = selected[0];
     if (rally || (right && first && ['factory', 'barracks', 'pad', 'shipyard'].includes(first.type))) {
       first.rally = p;
@@ -713,9 +756,58 @@
     const r = field.getBoundingClientRect();
     return { x: e.clientX - r.left, y: e.clientY - r.top };
   }
+  function selectBox({ start: a, end: b }, add = false) {
+    const inside = game
+      .owned(0)
+      .filter((v) => stats[v.type].speed && (v.x - a.x) * (v.x - b.x) <= 0 && (v.y - a.y) * (v.y - b.y) <= 0);
+    select(add ? vehicles().concat(inside) : inside);
+    sound('click');
+  }
+  const gestures = new TouchControls.Gestures({
+    tap(p) {
+      view.mouse = null;
+      order(view.world(p), false, false, true);
+    },
+    drag(start, end, done) {
+      if (placing || attackMove || rally) {
+        view.mouse = end;
+        if (done) this.tap(end);
+        return;
+      }
+      view.drag = { start: view.world(start), end: view.world(end) };
+      if (done) {
+        selectBox(view.drag);
+        view.drag = null;
+      }
+    },
+    camera(factor, to, from) {
+      view.magnify(factor, to, from);
+    },
+    inspect(p) {
+      if (placing || attackMove || rally) return false;
+      const unit = view.pick(game, view.world(p), true);
+      if (!unit) return false;
+      const s = stats[unit.type];
+      toast(s.name + ' · ' + Math.ceil(unit.hp) + '/' + s.hp + ' HP · ' + s.info);
+      return true;
+    },
+    clear() {
+      view.mouse = view.drag = null;
+    },
+  });
+  document.addEventListener('pointerdown', (e) => {
+    if (e.pointerType === 'touch') $('tooltip').hidden = true;
+  });
   field.onpointerdown = (e) => {
     if (modal.open || down) return;
+    if (panelOpen()) return panel(false);
     const p = local(e);
+    field.setPointerCapture(e.pointerId);
+    if (e.pointerType === 'touch') {
+      gestures.down(e.pointerId, p);
+      if (placing && gestures.points.size === 1) view.mouse = p;
+      return;
+    }
     down = {
       p,
       world: view.world(p),
@@ -725,9 +817,9 @@
       pan: e.altKey || e.button === 1,
       shift: e.shiftKey,
     };
-    field.setPointerCapture(e.pointerId);
   };
   field.onpointermove = (e) => {
+    if (e.pointerType === 'touch') return gestures.move(e.pointerId, local(e));
     const p = (view.mouse = local(e));
     if (down?.pan) {
       view.focus(down.x + (down.p.x - p.x) / view.scale, down.y + (down.p.y - p.y) / view.scale);
@@ -751,20 +843,14 @@
       select(game.owned(0, target.type).filter((v) => view.visible(v, 0)));
   };
   field.onpointercancel = () => {
+    gestures.cancel();
     down = null;
-    view.drag = null;
   };
   field.onpointerup = (e) => {
+    if (e.pointerType === 'touch') return gestures.up(e.pointerId, local(e));
     if (!down) return;
     if (view.drag) {
-      const { start: a, end: b } = view.drag;
-      const inside = game
-        .owned(0)
-        .filter(
-          (v) => stats[v.type].speed && (v.x - a.x) * (v.x - b.x) <= 0 && (v.y - a.y) * (v.y - b.y) <= 0
-        );
-      select(down.shift ? vehicles().concat(inside) : inside);
-      sound('click');
+      selectBox(view.drag, down.shift);
     } else if (!down.pan) order(view.world(local(e)), down.button === 2 || e.ctrlKey, down.shift);
     down = null;
     view.drag = null;
@@ -786,6 +872,7 @@
   });
   field.addEventListener('gesturechange', (e) => {
     e.preventDefault();
+    if (gestures.points.size) return;
     view.magnify(e.scale / previousScale, local(e));
     previousScale = e.scale;
   });
@@ -814,6 +901,7 @@
   $('in').onclick = () => view.magnify(1.2);
   $('out').onclick = () => view.magnify(1 / 1.2);
   $('objective').onclick = () => {
+    if (!$('objective-text').offsetWidth) toast(game.objective());
     const targets = game.targets;
     const p = targets[targetIndex++ % targets.length];
     if (p) {
@@ -827,10 +915,9 @@
     if (!activate) return;
     placing = action;
     $(action === 'strike' ? 'support' : 'emp').classList.add('active');
-    $('instruction').textContent =
-      (action === 'strike' ? 'Select airstrike target' : 'Disable enemy vehicles and structures for 10s') +
-      ' · Esc to cancel';
-    $('instruction').hidden = false;
+    promptOrder(
+      action === 'strike' ? 'Select airstrike target' : 'Disable enemy vehicles and structures for 10s'
+    );
   }
   $('support').onclick = () => targetPower('strike');
   $('emp').onclick = () => targetPower('emp');
@@ -862,8 +949,7 @@
     cancel();
     rally = next;
     $('rally').classList.toggle('active', rally);
-    $('instruction').textContent = 'Click a rally point  ·  Esc to cancel';
-    $('instruction').hidden = !rally;
+    if (rally) promptOrder('Choose a rally point');
   };
   $('sell').onclick = () => {
     if (game.sell(selected[0])) {
@@ -888,6 +974,16 @@
     view.pulse(home);
   };
   $('board').onclick = () => loadCraft(selected[0], game.owned(0));
+  function cycleShip(type) {
+    const boats = game.owned(0, type);
+    if (!boats.length) return toast('Build a ' + stats[type].name.toLowerCase() + ' at the shipyard');
+    const home = boats.find((v) => v.id === selected[0]?.carrierId);
+    const boat = home || boats[(boats.indexOf(selected[0]) + 1) % boats.length];
+    select([boat]);
+    view.focus(boat.x, boat.y);
+  }
+  $('carrier').onclick = () => cycleShip('carrier');
+  $('landing').onclick = () => cycleShip('landing');
   $('launch').onclick = () => launch();
   $('recall').onclick = () => {
     cancel();
@@ -934,8 +1030,7 @@
     cancel();
     attackMove = next;
     $('attack').classList.toggle('active', attackMove);
-    $('instruction').textContent = 'Attack move  ·  Click a destination  ·  Esc to cancel';
-    $('instruction').hidden = !attackMove;
+    if (attackMove) promptOrder('Attack move · Choose a destination');
   };
   $('units').onclick = () => openTab('units');
   $('buildings').onclick = () => openTab('buildings');
@@ -987,10 +1082,10 @@
   $('restart').onclick = () => (dialogState === 'confirm' ? reset() : show('confirm'));
   modal.oncancel = (e) => {
     e.preventDefault();
-    if (game.winner === null) resume();
+    if ($('rotate').hidden && game.winner === null) resume();
   };
   document.addEventListener('keydown', (e) => {
-    if (inMenu()) return;
+    if (inMenu() || !$('rotate').hidden) return;
     if (!modal.open && /^[1-9]$/.test(e.key)) {
       e.preventDefault();
       if (e.ctrlKey || e.metaKey) {
@@ -1041,13 +1136,7 @@
       return;
     }
     if ((key === 'l' || key === 'c') && game.map.naval) {
-      const type = key === 'c' ? 'carrier' : 'landing';
-      const boats = game.owned(0, type);
-      if (!boats.length) return toast('Build a ' + stats[type].name.toLowerCase() + ' at the shipyard');
-      const home = boats.find((v) => v.id === selected[0]?.carrierId);
-      const boat = home || boats[(boats.indexOf(selected[0]) + 1) % boats.length];
-      select([boat]);
-      view.focus(boat.x, boat.y);
+      cycleShip(key === 'c' ? 'carrier' : 'landing');
       return;
     }
     const id = {
@@ -1072,13 +1161,29 @@
     }
   });
   document.addEventListener('keyup', (e) => keys.delete(e.key.toLowerCase()));
-  window.addEventListener('blur', () => {
+  function suspend() {
     keys.clear();
+    gestures.cancel();
     down = null;
-    view.drag = null;
     if (started && !modal.open && !inMenu()) show('pause');
+  }
+  window.addEventListener('blur', suspend);
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) suspend();
   });
-  window.addEventListener('resize', () => view.resize());
+  function resize() {
+    const touch = navigator.maxTouchPoints > 0 || matchMedia('(any-pointer: coarse)').matches;
+    document.body.classList.toggle('touch-ui', touch || workshop.offsetWidth > 0);
+    $('rotate').hidden = !touch || innerWidth >= innerHeight;
+    if (!$('rotate').hidden) return suspend();
+    if (!workshop.offsetWidth) panel(false);
+    gestures.cancel();
+    down = null;
+    if (!game) view.zoom = 1;
+    view.resize();
+  }
+  window.addEventListener('resize', resize);
+  resize();
   let last = 0,
     accumulator = 0,
     t = 0,

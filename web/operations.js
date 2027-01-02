@@ -182,7 +182,7 @@
     $('orders').textContent = skirmish
       ? (funds + difficulties[level].bonus).toLocaleString('en-US') +
         ' copper. ' +
-        (settings.convoy ? 'Press D to deploy. ' : '') +
+        (settings.convoy ? 'Choose Deploy HQ. ' : '') +
         behavior[settings.ai] +
         ' ' +
         factions[settings.faction].perk
