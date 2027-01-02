@@ -41,7 +41,22 @@ test('the first click plays immediately, mute pauses every effect and unmute res
   assert.equal(await effects.play('alert'), false);
   effects.setMuted(false);
   assert.equal(await effects.play('deploy'), true);
-  assert.deepEqual(played.map((p) => p.src), ['audio/click.wav', 'audio/test.wav', 'audio/deploy.wav']);
+  assert.deepEqual(
+    played.map((p) => p.src),
+    ['audio/click.wav', 'audio/test.wav', 'audio/deploy.wav']
+  );
+});
+
+test('unmuting restarts the two-ping sound check from the beginning', async () => {
+  const { effects, played } = load();
+  await effects.play('test');
+  played[0].currentTime = 0.7;
+  effects.setMuted(true);
+  effects.setMuted(false);
+  assert.equal(await effects.play('test'), true);
+  assert.equal(played[1].src, 'audio/test.wav');
+  assert.equal(played[1].currentTime, 0);
+  assert.equal(played[1].paused, false);
 });
 
 test('a blocked browser sound check can be retried', async () => {
