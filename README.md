@@ -4,9 +4,9 @@
 
 *Command the land. Control the skies. Rule the seas.*
 
-Ridge Command is a single-player real-time strategy game for desktop, tablet and phone browsers. Take on the Ember Pact in the **18-mission Copper Ridge campaign** or set up a custom skirmish against the computer.
+Ridge Command is a free, open-source real-time strategy (RTS) game inspired by *Command & Conquer: Red Alert*. Play single-player battles in your browser on desktop, tablet or phone. No installation, account or original game files required.
 
-Lead the **Ridge Guard** across the bridges at Ridgeline, defend an airfield with **Ridge Air Command**, and escort freighters through a blockade with the **Ridge Fleet**.
+Fight the Ember Pact in the **18-mission Copper Ridge campaign** or set up a custom skirmish against the computer. Lead the **Ridge Guard** across the bridges at Ridgeline, defend an airfield with **Ridge Air Command**, and escort freighters through a blockade with the **Ridge Fleet**.
 
 [![Chapter III gameplay. Destroyers defend a buoy, a landing craft delivers tanks to an island, and warships escort three freighters.](docs/media/chapter-iii.gif)](docs/media/ridge-command-naval-campaign.mp4?raw=1)
 
@@ -16,7 +16,7 @@ Lead the **Ridge Guard** across the bridges at Ridgeline, defend an airfield wit
 
 ## Play in a browser
 
-**Online** — [Open the game](https://wmluckyca.github.io/ridge-command/). Turn your phone or iPad sideways to play in landscape. No installation or account required.
+**Online** — [Open the game](https://wmluckyca.github.io/ridge-command/). Turn your phone or iPad sideways to play in landscape.
 
 **Offline on desktop** — [Download the ZIP](https://github.com/wmluckyca/ridge-command/archive/refs/heads/main.zip) and extract the entire archive, or clone the repository. Double-click **`index.html`** in the project folder. Keep `web/` next to it. All missions, skirmishes and sound effects work without a build or local server.
 
