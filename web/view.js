@@ -35,9 +35,7 @@
       this.mini = mini;
       this.c = field.getContext('2d', { alpha: false });
       this.m = mini.getContext('2d', { alpha: false });
-      this.zoom = 1;
-      this.x = 541;
-      this.y = 885;
+      this.cameraTarget = { x: 541, y: 885, zoom: 1 };
       this.fx = [];
       this.scars = [];
       this.mouse = null;
@@ -67,21 +65,34 @@
         ctx.fillStyle = '#101b275c';
         ctx.fillRect(0, 0, this.mini.width, this.mini.height);
       }
+      this.resize();
       this.home();
     }
     resize() {
-      this.w = this.field.clientWidth;
-      this.h = this.field.clientHeight;
-      this.dpr = Math.min(2, window.devicePixelRatio || 1);
+      const w = this.field.clientWidth;
+      const h = this.field.clientHeight;
+      const dpr = Math.min(2, window.devicePixelRatio || 1);
+      // Assigning either canvas dimension clears its drawing buffer, even if unchanged.
+      if (!w || !h || (w === this.w && h === this.h && dpr === this.dpr)) return false;
+      this.w = w;
+      this.h = h;
+      this.dpr = dpr;
       this.field.width = Math.round(this.w * this.dpr);
       this.field.height = Math.round(this.h * this.dpr);
       this.unitScale = Math.min(this.w / 1065, this.h / 770);
       if (this.h < 540) this.unitScale = Math.min(this.w / 805, this.h / 545);
-      this.focus(this.x, this.y);
+      this.applyCamera();
+      return true;
     }
-    focus(x, y) {
+    focus(x, y, zoom = this.zoom) {
+      // A temporary viewport can clamp the camera. Keep the player's intended view for the next resize.
+      this.cameraTarget = { x, y, zoom };
+      this.applyCamera();
+    }
+    applyCamera() {
+      const { x, y, zoom } = this.cameraTarget;
       this.scale = clamp(
-        this.zoom * this.unitScale,
+        zoom * this.unitScale,
         Math.max(this.w / W, this.h / H),
         Math.max(2.4, this.unitScale * 2)
       );
@@ -115,15 +126,13 @@
       this.pan(x, y, Math.min(dt, (now - ready) / 1000));
     }
     home() {
-      this.zoom = 1;
       const hq = this.map.spawns.find((p) => p.type === 'hq' && !p.team);
       const sign = this.map.reverse ? -1 : 1;
-      this.focus(hq.x + 260 * sign, hq.y + 87 * sign);
+      this.focus(hq.x + 260 * sign, hq.y + 87 * sign, 1);
     }
     magnify(factor, p = { x: this.w / 2, y: this.h / 2 }, from = p) {
       const pt = this.world(from);
-      this.zoom *= factor;
-      this.focus(this.x, this.y);
+      this.focus(this.x, this.y, this.zoom * factor);
       this.focus(pt.x + (this.w / 2 - p.x) / this.scale, pt.y + (this.h / 2 - p.y) / this.scale);
     }
     world(p) {

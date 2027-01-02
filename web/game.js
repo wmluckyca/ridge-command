@@ -1180,23 +1180,25 @@
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) suspend();
   });
+  let last = 0,
+    accumulator = 0,
+    t = 0,
+    refresh = 0;
   function resize() {
     const touch = navigator.maxTouchPoints > 0 || matchMedia('(any-pointer: coarse)').matches;
     document.body.classList.toggle('touch-ui', touch || workshop.offsetWidth > 0);
     $('rotate').hidden = !touch || innerWidth >= innerHeight;
     if (!$('rotate').hidden) return suspend();
     if (!workshop.offsetWidth) panel(false);
+    if (!view.resize()) return;
     gestures.cancel();
     down = null;
-    if (!game) view.zoom = 1;
-    view.resize();
+    if (game && !inMenu()) view.draw(game, selected, placing, t, 0);
   }
   window.addEventListener('resize', resize);
+  // Mobile browser bars and safe areas can settle after the window resize event.
+  if (window.ResizeObserver) new ResizeObserver(resize).observe(field);
   resize();
-  let last = 0,
-    accumulator = 0,
-    t = 0,
-    refresh = 0;
   function frame(now) {
     const dt = Math.min(0.1, (now - last) * 0.001);
     last = now;

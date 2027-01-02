@@ -3,17 +3,61 @@ const assert = require('node:assert/strict');
 const { readFileSync } = require('node:fs');
 const { runInNewContext } = require('node:vm');
 
-function battlefield() {
+function battlefield(field) {
   const Art = {};
   runInNewContext(readFileSync(require.resolve('../web/view.js'), 'utf8'), {
     Ridge: require('../web/engine.js'),
     Art,
+    window: { devicePixelRatio: 3 },
   });
   const view = Object.create(Art.Battlefield.prototype);
-  Object.assign(view, { w: 600, h: 300, zoom: 1, unitScale: 1 });
+  Object.assign(view, { field, w: 600, h: 300, zoom: 1, unitScale: 1 });
   view.focus(900, 650);
   return view;
 }
+
+test('a late landscape layout restores the HQ framing and tap coordinates', () => {
+  const field = { clientWidth: 581, clientHeight: 707 };
+  const view = battlefield(field);
+  view.map = { spawns: [{ type: 'hq', team: 0, x: 276, y: 795 }] };
+  view.resize();
+  view.home();
+  assert.equal(view.y, 640); // The temporary viewport shows the entire height of the map.
+  field.clientHeight = 287;
+  view.resize();
+  assert.deepEqual([field.width, field.height], [1162, 574]);
+  assert.deepEqual([view.left, view.y, view.zoom], [0, 882, 1]);
+  const tank = { type: 'tank', x: 540, y: 860 };
+  const point = view.world({ x: 284, y: 132 });
+  assert.equal(view.pick({ entities: [tank], visible: () => true }, point, true), tank);
+});
+
+test('temporary viewport changes preserve a manually panned and zoomed camera', () => {
+  const field = { clientWidth: 581, clientHeight: 287 };
+  const view = battlefield(field);
+  view.resize();
+  view.magnify(1.2);
+  view.focus(1250, 940);
+  const before = [view.x, view.y, view.zoom, view.scale];
+  field.clientWidth = 267;
+  field.clientHeight = 740;
+  view.resize();
+  field.clientWidth = 581;
+  field.clientHeight = 287;
+  view.resize();
+  assert.deepEqual([view.x, view.y, view.zoom, view.scale], before);
+});
+
+test('duplicate or empty layout measurements do not clear the battlefield', () => {
+  const field = { clientWidth: 581, clientHeight: 287 };
+  const view = battlefield(field);
+  view.resize();
+  Object.defineProperty(field, 'width', { set: () => assert.fail('reset the drawing buffer') });
+  view.resize();
+  field.clientHeight = 0;
+  view.resize();
+  assert.equal(view.h, 287);
+});
 
 test('pan and pinch keep the same point on the map under the moving midpoint', () => {
   const view = battlefield();
