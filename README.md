@@ -51,7 +51,8 @@ Cadet gives you 500 extra copper, more time between attacks and less incoming da
 | Select units | Tap one unit or drag a box with one finger. Hold a unit to see its health and details. |
 | Move or attack | Tap the ground or an enemy. For **Attack move**, tap the command and then a destination. |
 | Explore the map | Drag with two fingers to pan. Pinch to zoom. Tap or drag the minimap to jump across the battlefield. |
-| Build and train | On smaller screens, tap **Build & train** to open production and **Back to map** to close it. Larger tablets keep production visible. Hold a card for details. |
+| Base and Army | Tap **Base** to center on your HQ and open **Build**. Tap **Army** to select your troops and open **Units**. Hold either button to center or select without opening a menu. |
+| Build and train | **Build & train** reopens the last tab. Tap **Back to map** to close it. Larger tablets keep production visible. Hold a card for details. |
 | Place a building | Choose a building, then tap a site or drag to preview it and lift your finger to place it. Tap the gold prompt to cancel. |
 | Manage the queue | Hold a slot to pause or resume it. Tap the slot to cancel and refund the order. |
 | Command ships | Use **Fleet**, **Landing** or **Carrier** below the minimap. Select a carrier to launch or recall aircraft. |

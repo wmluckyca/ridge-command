@@ -339,7 +339,8 @@
         tip.style.right = innerWidth - $('production').getBoundingClientRect().left + 10 + 'px';
       }
       button.onpointerenter = (e) => {
-        if (e.pointerType !== 'touch') describe();
+        // WebKit can synthesize a mouse enter on the card revealed under a tap.
+        if (mouseHover.matches && e.pointerType !== 'touch') describe();
       };
       button.onpointerleave = (e) => {
         if (e.pointerType !== 'touch') $('tooltip').hidden = true;
@@ -974,13 +975,13 @@
       hud();
     }
   };
-  $('home').onclick = () => {
+  function centerBase() {
     const home = game.base();
     if (!home) return;
     if (game.convoy) view.focus(home.x, home.y);
     else view.home();
     view.pulse(home);
-  };
+  }
   $('board').onclick = () => loadCraft(selected[0], game.owned(0));
   function cycleShip(type) {
     const boats = game.owned(0, type);
@@ -1016,7 +1017,7 @@
     select(fleet);
     sound(fleet.some((v) => stats[v.type].sonar) ? 'sonar' : 'click');
   };
-  $('army').onclick = () => {
+  function selectArmy() {
     const army = game
       .owned(0)
       .filter((u) => combatVehicle(u) && (!game.map.naval || (!stats[u.type].air && !stats[u.type].ship)));
@@ -1026,7 +1027,18 @@
     }
     select(army);
     sound('click');
-  };
+  }
+  function productionShortcut(id, name, action) {
+    const button = $(id);
+    // Hold to use the map shortcut without opening production.
+    TouchControls.onHold(button, action);
+    button.onclick = () => {
+      action();
+      if (touchUI()) openTab(name);
+    };
+  }
+  productionShortcut('home', 'buildings', centerBase);
+  productionShortcut('army', 'units', selectArmy);
   $('stop').onclick = () => {
     cancel();
     game.order(vehicles(), null, 'stop');
@@ -1148,10 +1160,12 @@
       cycleShip(key === 'c' ? 'carrier' : 'landing');
       return;
     }
+    if (key === ' ' || key === 'f') {
+      e.preventDefault();
+      return key === ' ' ? centerBase() : selectArmy();
+    }
     const id = {
       n: 'fleet',
-      ' ': 'home',
-      f: 'army',
       b: 'support',
       v: 'emp',
       d: 'unpack',
