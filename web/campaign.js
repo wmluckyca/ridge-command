@@ -85,6 +85,10 @@
       name: 'Amber Flats',
       role: 'Supply run',
       biome: 'dunes',
+      pools: [
+        [1150, 120, 209, 107],
+        [1310, 184, 125, 63],
+      ],
       goal: 'harvest',
       quota: 2800,
       objective: 'Deliver 2,800 copper',
@@ -139,6 +143,10 @@
       name: 'White Pass',
       role: 'Last stand',
       biome: 'snow',
+      pools: [
+        [1095, 110, 194, 298],
+        [932, 1130, 176, 268],
+      ],
       goal: 'hold',
       duration: 180,
       objective: 'Hold your HQ for 3 minutes',
@@ -161,7 +169,7 @@
         [123, 1054],
         [635, 448],
         [415, 193],
-        [750, 1182],
+        [642, 1128],
       ],
       woods: [
         [57, 495, 89],
@@ -204,12 +212,21 @@
       name: 'Twin Signals',
       role: 'Capture',
       biome: 'marsh',
+      pools: [
+        [1024, 640, 268, 135],
+        [831, 752, 155, 138],
+        [1214, 531, 155, 138],
+        [90, 1108, 285, 137],
+        [1872, 115, 249, 133],
+        [1960, 236, 120, 86],
+      ],
       goal: 'capture',
       objective: 'Capture both relays',
       brief:
         'Hold each ring for eight seconds with ground troops. Take the southern relay first, then clear the northern guard. Secured sites stay yours.',
       victory: 'Both relays are live. Their transmissions pinpoint two hidden arms factories.',
-      offset: -330,
+      offset: -460,
+      shift: 155,
       cash: 1300,
       first: 36,
       interval: 37,
@@ -222,14 +239,10 @@
         [688, 1020],
         [1380, 233, 'tank', 'rifle'],
       ],
-      crossings: [252, 1028],
-      bend: -106,
-      width: 54,
       ore: [
-        [128, 698],
-        [355, 1055],
-        [734, 130],
-        [892, 737],
+        [233, 585],
+        [470, 1020],
+        [930, 135],
       ],
       woods: [
         [81, 122, 96],
@@ -267,6 +280,11 @@
       name: 'Cinder Basin',
       role: 'Sabotage',
       biome: 'ash',
+      pools: [
+        [1020, 390, 150, 104],
+        [1114, 313, 86, 69],
+        [1037, 887, 161, 116],
+      ],
       goal: 'raid',
       objective: 'Destroy both factories',
       brief:
@@ -324,6 +342,13 @@
       name: 'Ember Delta',
       role: 'Delta siege',
       biome: 'autumn',
+      pools: [
+        [967, 402, 122, 174],
+        [1136, 476, 124, 114],
+        [903, 852, 106, 127],
+        [1082, 916, 146, 139],
+        [1048, 1280, 248, 117],
+      ],
       goal: 'siege',
       objective: 'Disable the shield, then destroy HQ',
       brief:
@@ -344,7 +369,7 @@
         [128, 786],
         [343, 1086],
         [741, 298],
-        [878, 796],
+        [769, 705],
       ],
       woods: [
         [66, 111, 104],
@@ -383,12 +408,12 @@
     {
       name: 'Pine Landing',
       role: 'Beachhead',
-      biome: 'pine',
+      biome: 'coast',
       goal: 'hq',
       convoy: true,
       objective: 'Deploy and destroy the enemy HQ',
       brief:
-        'Deploy your mobile HQ with D. Build a generator, a refinery near copper and a factory. Cross either bridge and destroy the enemy HQ.',
+        'Deploy your mobile HQ with D. Build a generator, a refinery near copper and a factory. Follow the coast east and destroy the enemy HQ.',
       victory: 'The northern road is open. The Pact is moving its ore reserves into the quarry.',
       offset: -92,
       cash: 2800,
@@ -398,14 +423,10 @@
       skirmish: { first: 98, interval: 43, wave: 2 },
       enemy: ['tank', 'scout', 'gun', 'tank', 'rocket'],
       barracks: true,
-      crossings: [248, 785],
-      bend: -78,
-      width: 86,
       ore: [
         [130, 939],
-        [652, 376],
-        [255, 145],
-        [828, 1070],
+        [602, 465],
+        [890, 838],
       ],
       woods: [
         [66, 334, 123],
@@ -435,13 +456,19 @@
     {
       name: 'Red Quarry',
       role: 'Interdiction',
-      biome: 'ash',
+      biome: 'quarry',
+      pools: [
+        [1024, 640, 126, 79],
+        [466, 1260, 161, 75],
+        [1582, 20, 161, 75],
+      ],
       goal: 'interdict',
       objective: 'Destroy both enemy refineries',
       brief:
         'Two refineries supply the western garrison. Strike them both. A helipad and a gunship are ready at your base. Keep aircraft away from enemy sentries.',
-      victory: 'Both refineries are offline. We can move through the marshes before their tanks refuel.',
-      offset: -153,
+      victory: 'Both refineries are offline. We can reach the harbor before their tanks refuel.',
+      offset: -282,
+      shift: 96,
       reverse: true,
       cash: 1800,
       first: 28,
@@ -452,10 +479,11 @@
       enemy: ['scout', 'tank', 'gun', 'tank', 'scout'],
       focus: 'miner',
       ore: [
-        [136, 885],
-        [650, 256],
-        [761, 1140],
-        [918, 505],
+        [223, 777],
+        [877, 231],
+        [862, 1115],
+        [672, 686],
+        [127, 218],
       ],
       woods: [
         [42, 618, 68],
@@ -486,7 +514,7 @@
     {
       name: 'Breakwater',
       role: 'Three relays',
-      biome: 'marsh',
+      biome: 'harbor',
       goal: 'capture',
       objective: 'Hold all three relay sites',
       brief:
@@ -501,19 +529,17 @@
       barracks: true,
       focus: 'hq',
       enemy: ['rifle', 'tank', 'rocket', 'gun', 'tank'],
-      crossings: [204, 640, 1076],
-      bend: 0,
-      width: 70,
+      crossings: [414, 1024, 1634],
+      width: 134,
       relays: [
-        [1043, 204, 'rocket'],
+        [414, 640, 'rocket'],
         [1024, 640, 'tank'],
-        [1005, 1076, 'rocket'],
+        [1634, 640, 'rocket'],
       ],
       ore: [
-        [120, 812],
-        [393, 1139],
-        [747, 372],
-        [556, 108],
+        [113, 272],
+        [1080, 164],
+        [1802, 359],
       ],
       woods: [
         [70, 241, 102],
@@ -541,12 +567,13 @@
     {
       name: 'Frost Line',
       role: 'Air defense',
-      biome: 'snow',
+      biome: 'airfield',
+      runwayAngle: -0.265,
       goal: 'hold',
       duration: 210,
       objective: 'Protect HQ for 3:30',
       brief:
-        'Defend the eastern pass for three and a half minutes. Gunships can cross the gorge anywhere. Train rocket teams, interceptors and sentries to stop them.',
+        'Hold the eastern airfield for three and a half minutes. Watch both ends of the runway. Train rocket teams, interceptors and sentries to stop gunships.',
       victory: 'The last civilians made it across the pass. The airfield is ours.',
       offset: 12,
       reverse: true,
@@ -559,9 +586,6 @@
       air: true,
       enemy: ['gunship', 'rocket', 'tank', 'gun', 'gunship', 'tank'],
       focus: 'hq',
-      crossings: [465, 974],
-      bend: 89,
-      width: 93,
       ore: [
         [130, 1041],
         [358, 243],
@@ -596,7 +620,7 @@
     {
       name: 'Dust Run',
       role: 'Timed convoy',
-      biome: 'dunes',
+      biome: 'highway',
       goal: 'harvest',
       quota: 5600,
       forwardMine: { index: 5, quota: 1400 }, // Eastern deposit of the third mirrored pair.
@@ -647,7 +671,12 @@
     {
       name: 'Storm Crown',
       role: 'Final offensive',
-      biome: 'autumn',
+      biome: 'citadel',
+      walls: [
+        [680, -16, 680, 144, 848, 248, 848, 300],
+        [884, 524, 884, 574, 964, 574, 1084, 706, 1164, 706, 1164, 756],
+        [1200, 980, 1200, 1032, 1368, 1136, 1368, 1296],
+      ],
       goal: 'stronghold',
       objective: 'Take both relays, then destroy HQ',
       brief:
@@ -663,9 +692,6 @@
       air: true,
       enemy: ['tank', 'rocket', 'gunship', 'gun', 'tank', 'rocket'],
       focus: 'factory',
-      crossings: [390, 895],
-      bend: -47,
-      width: 87,
       relays: [
         [746, 412, 'tank', 'rocket'],
         [1302, 868, 'tank', 'rocket'],
@@ -709,38 +735,86 @@
       { ...mirror({ x, y }), r },
     ]);
   }
-  function makeMap(m, id) {
+  // Signed distance from the edge lets art, navigation and construction share one outline.
+  function shoreline(m, channel) {
+    if (m.biome === 'coast') {
+      const coast = Float32Array.from(
+        { length: W + 1 },
+        (_, x) =>
+          161 +
+          72 * Math.cos(x * 0.006) +
+          27 * Math.sin(x * 0.013) +
+          159 * Math.exp(-(((x - 870) / 320) ** 2))
+      );
+      return (x, y) => y - coast[Math.max(0, Math.min(W, Math.round(x)))];
+    }
+    if (!m.pools) return channel;
+    return (x, y) => {
+      let d = channel(x, y);
+      for (const [cx, cy, rx, ry] of m.pools) {
+        const u = (x - cx) / rx,
+          v = (y - cy) / ry;
+        d = Math.min(d, (Math.sqrt(u * u + v * v) - 1) * Math.min(rx, ry));
+      }
+      return d;
+    };
+  }
+  function makeMap(m, id, terrainVersion = 2) {
     const crossings = id === 0 ? bridges : m.crossings || [];
-    const center =
-      id === 0
+    const horizontal = m.biome === 'harbor';
+    const center = horizontal
+      ? () => H / 2
+      : id === 0
         ? river
         : crossings.length
           ? (y) => W / 2 + m.bend * Math.cos((y * Math.PI) / H) + 21 * Math.sin((y * 4 * Math.PI) / H)
           : () => -1000;
     const width =
       id === 0 ? shore : (y) => (m.width || 0) + 6 * Math.sin(y * 0.024) + 4 * Math.cos(y * 0.034);
-    const water = (x, y, pad = 0) => Math.abs(x - center(y)) < width(y) + pad;
+    const channel = !crossings.length
+      ? () => Infinity
+      : horizontal
+        ? (x, y) => Math.abs(y - center(x)) - width(x)
+        : (x, y) => Math.abs(x - center(y)) - width(y);
+    const bank = shoreline(m, channel);
+    const water = (x, y, pad = 0) => bank(x, y) < pad;
     const onBridge = (x, y, pad = 0) =>
-      crossings.some((b) => Math.abs(y - b) <= 52 - pad && Math.abs(x - center(b)) <= 150);
+      horizontal
+        ? Math.abs(y - H / 2) <= 184 && crossings.some((b) => Math.abs(x - b) <= 52 - pad)
+        : crossings.some((b) => Math.abs(y - b) <= 52 - pad && Math.abs(x - center(b)) <= 150);
     const sites = (m.relays || []).map(([x, y]) => ({ x, y }));
     const deposits = id === 0 ? ore : pairs(m.ore);
-    const west = [
-      ['hq', 276, 795],
-      ['factory', 533, 702],
-      ['refinery', 404, 1016],
-      ['tower', 725, 832],
-      ['miner', 266, 1048],
-      ['tank', 540, 860],
-      ['tank', 607, 892],
-      ['tank', 555, 942],
-    ];
-    if (m.barracks) west.push(['barracks', 172, 954]);
+    const outpost = horizontal
+      ? [
+          ['hq', 465, 156],
+          ['factory', 660, 202],
+          ['refinery', 273, 245],
+          ['tower', 804, 352],
+          ['miner', 225, 357],
+          ['tank', 455, 335],
+          ['tank', 518, 373],
+          ['tank', 562, 321],
+          ['barracks', 857, 150],
+          ['rifle', 707, 349],
+        ]
+      : [
+          ['hq', 276, 795],
+          ['factory', 533, 702],
+          ['refinery', 404, 1016],
+          ['tower', 725, 832],
+          ['miner', 266, 1048],
+          ['tank', 540, 860],
+          ['tank', 607, 892],
+          ['tank', 555, 942],
+        ];
+    if (m.barracks && !horizontal) outpost.push(['barracks', 172, 954]);
     const spawns = [];
     for (let team = 0; team < 2; team++) {
       const east = !!team !== !!m.reverse;
-      const own = [...west];
-      if (!team) own.push(['scout', 620, 823], ['scout', 666, 931]);
-      if (m.barracks) own.push(['rifle', 463, 855]);
+      const own = [...outpost];
+      if (!team && horizontal) own.push(['scout', 612, 409], ['scout', 366, 408]);
+      else if (!team) own.push(['scout', 620, 823], ['scout', 666, 931]);
+      if (m.barracks && !horizontal) own.push(['rifle', 463, 855]);
       if (team && m.goal === 'raid')
         own.push(['factory', 570, 402], ['power', 396, 610], ['depot', 185, 565]);
       if (team && m.goal === 'siege')
@@ -753,14 +827,32 @@
       if (team && m.goal === 'stronghold') own.push(['tower', 574, 1060], ['depot', 603, 541]);
       if (!team && m.goal === 'hold') own.push(['tower', 680, 671]);
       for (const [type, x, y] of own) {
-        const pos = { x, y: y + m.offset };
+        const pos = { x: x + (m.shift || 0), y: horizontal ? y : y + m.offset };
         spawns.push({ team, type, ...(east ? mirror(pos) : pos) });
+      }
+    }
+    // Use overlapping footprints along each wall, just like rocks on the outdoor maps.
+    const walls = m.walls || [];
+    const masonry = [];
+    for (const wall of walls) {
+      for (let i = 2; i < wall.length; i += 2) {
+        const x = wall[i - 2],
+          y = wall[i - 1],
+          dx = wall[i] - x,
+          dy = wall[i + 1] - y;
+        const steps = Math.ceil(Math.hypot(dx, dy) / 16);
+        for (let j = 0; j <= steps; j++)
+          masonry.push({ x: x + (dx * j) / steps, y: y + (dy * j) / steps, r: 27 });
       }
     }
     const terrain = (list) =>
       pairs(list).filter(
         (g) =>
           !water(g.x, g.y, g.r + 13) &&
+          (m.runwayAngle == null ||
+            Math.abs((g.x - W / 2) * Math.cos(m.runwayAngle) + (g.y - H / 2) * Math.sin(m.runwayAngle)) >
+              g.r + 98) &&
+          !masonry.some((o) => Math.hypot(o.x - g.x, o.y - g.y) < g.r + 36) &&
           !sites.some((o) => Math.hypot(o.x - g.x, o.y - g.y) < g.r + 95) &&
           !deposits.some((o) => Math.hypot(o.x - g.x, o.y - g.y) < g.r + 65) &&
           !spawns.some(
@@ -771,23 +863,118 @@
       );
     return {
       id,
+      terrainVersion,
       biome: m.biome,
       offset: m.offset,
+      shift: m.shift || 0,
       reverse: m.reverse,
       spawns,
       sites,
+      pools: m.pools || [],
+      runwayAngle: m.runwayAngle,
+      walls,
+      masonry,
       ore: deposits,
       river: center,
       shore: width,
       bridges: crossings,
+      horizontal,
+      bank,
       water,
       onBridge,
       groves: id === 0 ? groves : terrain(m.woods),
       rocks: id === 0 ? rocks : terrain(m.stone),
     };
   }
-  const maps = missions.map(makeMap);
-  const api = { missions, maps, mirror };
+  const maps = missions.map((m, id) => makeMap(m, id));
+  // Old checkpoints contain positions and in-flight paths on the original terrain.
+  function originalBattlefield(id) {
+    const previous = {
+      2: {
+        ore: [
+          [123, 1054],
+          [635, 448],
+          [415, 193],
+          [750, 1182],
+        ],
+      },
+      3: {
+        offset: -330,
+        crossings: [252, 1028],
+        bend: -106,
+        width: 54,
+        ore: [
+          [128, 698],
+          [355, 1055],
+          [734, 130],
+          [892, 737],
+        ],
+      },
+      5: {
+        ore: [
+          [128, 786],
+          [343, 1086],
+          [741, 298],
+          [878, 796],
+        ],
+      },
+      6: {
+        biome: 'pine',
+        crossings: [248, 785],
+        bend: -78,
+        width: 86,
+        brief:
+          'Deploy your mobile HQ with D. Build a generator, a refinery near copper and a factory. Cross either bridge and destroy the enemy HQ.',
+        ore: [
+          [130, 939],
+          [652, 376],
+          [255, 145],
+          [828, 1070],
+        ],
+      },
+      7: {
+        biome: 'ash',
+        offset: -153,
+        ore: [
+          [136, 885],
+          [650, 256],
+          [761, 1140],
+          [918, 505],
+        ],
+      },
+      8: {
+        biome: 'marsh',
+        crossings: [204, 640, 1076],
+        bend: 0,
+        width: 70,
+        relays: [
+          [1043, 204],
+          [1024, 640],
+          [1005, 1076],
+        ],
+        ore: [
+          [120, 812],
+          [393, 1139],
+          [747, 372],
+          [556, 108],
+        ],
+      },
+      9: {
+        biome: 'snow',
+        runwayAngle: null,
+        crossings: [465, 974],
+        bend: 89,
+        width: 93,
+        brief:
+          'Defend the eastern pass for three and a half minutes. Gunships can cross the gorge anywhere. Train rocket teams, interceptors and sentries to stop them.',
+      },
+      10: { biome: 'dunes' },
+      11: { biome: 'autumn', crossings: [390, 895], bend: -47, width: 87 },
+    };
+    const mission = { ...missions[id], shift: 0, pools: null, walls: null, ...previous[id] };
+    return { mission, map: makeMap(mission, id, 1) };
+  }
+  const api = { missions, maps, mirror, originalBattlefield };
   if (typeof module !== 'undefined') module.exports = api;
   else root.Campaign = api;
 })(globalThis);

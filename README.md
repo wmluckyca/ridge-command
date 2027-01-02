@@ -24,7 +24,7 @@ The browser game has been tested in WebKit on macOS. Windows and Linux still nee
 
 ## Start a battle
 
-Choose **01–06** or **07–12** above the mission list, pick a map and select a difficulty. Click **Start Mission** for the campaign or **Start Skirmish** for a custom battle. Your first order or purchase starts the clock. All twelve battlefields are available immediately.
+Choose **01–06** or **07–12** above the mission list, pick a map and select a difficulty. The briefing shows the terrain, your starting forces and known enemy positions. Click **Start Mission** for the campaign or **Start Skirmish** for a custom battle. Your first order or purchase starts the clock. All twelve battlefields are available immediately.
 
 If you finished the first six missions, start Chapter II at **07 Pine Landing**. The convoy starts in a valid position. Press **D** or click **Deploy HQ**, open **Build**, and place a generator. Once it finishes, place a refinery close to the copper and then a factory. The escort buys you time to train more units. You can also drive to a different location before deploying. A green outline means the HQ fits.
 
@@ -39,15 +39,15 @@ The Pact sends larger opening forces and gives you less time to regroup as the c
 | 01 Ridgeline | Cross the river and destroy the enemy HQ. |
 | 02 Amber Flats | Deliver 2,800 copper to your refineries before the raiders overrun your base. Spending copper does not reduce progress. |
 | 03 White Pass | Protect your eastern HQ for three minutes. Cover the central bridge with armor and artillery. |
-| 04 Twin Signals | Secure the southern relay, then clear the northern guards. Hold each ring with ground troops for eight uncontested seconds. Secured sites stay yours. |
-| 05 Cinder Basin | Destroy both vehicle factories in the western base. |
-| 06 Ember Delta | Destroy both marked generators to disable the HQ shield, then destroy the HQ. |
-| 07 Pine Landing | Deploy a mobile HQ, build a base and cross the river to defeat the enemy. |
-| 08 Red Quarry | Destroy the two enemy refineries with your ground and air forces. |
-| 09 Breakwater | Clear the guards at all three crossings. Keep a reserve at home for raids on your HQ. |
-| 10 Frost Line | Defend your HQ for 3 minutes 30 seconds against ground and air attacks. |
-| 11 Dust Run | Deliver 5,600 copper in 4:30, including 1,400 from the marked mine. |
-| 12 Storm Crown | Break through the tanks and rocket teams at both relays. Secure both sites to drop the shield, then destroy the enemy HQ. |
+| 04 Twin Signals | Take the southern relay, then skirt the marsh to reach the northern one. Hold each ring for eight uncontested seconds with ground troops. |
+| 05 Cinder Basin | Send armor between the lava pools or flank them to destroy both western factories. |
+| 06 Ember Delta | Use the three bridges to reach both generators. Destroy them to drop the HQ shield, then destroy the HQ. |
+| 07 Pine Landing | Deploy your mobile HQ, build a base and follow the coast east to destroy the enemy HQ. |
+| 08 Red Quarry | Send ground forces around the flooded pit and gunships over it. Destroy both enemy refineries. |
+| 09 Breakwater | Secure all three causeways across the harbor. Leave a reserve on the north shore to guard your HQ. |
+| 10 Frost Line | Defend the eastern airfield for 3 minutes 30 seconds. Watch the runway for armor and intercept incoming gunships. |
+| 11 Dust Run | Deliver 5,600 copper in 4:30, including 1,400 from the marked mine on the highway. |
+| 12 Storm Crown | Clear the two fortified gates and secure both relays to drop the shield. Destroy the enemy HQ. |
 
 **Dust Run.** Click the objective to find the mine inside the gold ring. Use artillery to clear the sentry, then select a harvester and click the copper. Keep one harvester earning at home and escort two more along the exposed road. Raiders chase your trucks. Each load counts toward the total when it reaches a refinery, even if you spend the copper.
 
@@ -102,6 +102,8 @@ The **Air** tab contains the helipad, aircraft and radar. Gunships fly over obst
 The Mac app and each browser store progress separately. If you play in a browser, reopen the same file in the same browser to find your save.
 
 The game keeps one current battle, saved about every ten seconds and when you pause or return to mission selection. Choose **Resume** to continue it. Starting a different battle replaces the previous battle after confirmation. Wins and losses clear the battle save. Campaign completion marks are separate.
+
+Battles saved before the terrain update keep their original routes and base positions. Start a new battle to play the redesigned map.
 
 ## Optional Mac app
 

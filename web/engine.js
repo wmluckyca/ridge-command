@@ -10,7 +10,8 @@
     NY = H / TILE;
   const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
   const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
-  const { missions, maps } = typeof module !== 'undefined' ? require('./campaign.js') : root.Campaign;
+  const { missions, maps, originalBattlefield } =
+    typeof module !== 'undefined' ? require('./campaign.js') : root.Campaign;
   const stats = {
     mobile: {
       name: 'Mobile HQ',
@@ -243,7 +244,7 @@
   };
   const point = (i) => ({ x: ((i % NX) + 0.5) * TILE, y: (Math.floor(i / NX) + 0.5) * TILE });
   const cell = (x, y) => clamp(Math.floor(y / TILE), 0, NY - 1) * NX + clamp(Math.floor(x / TILE), 0, NX - 1);
-  const grounds = new Map();
+  const grounds = new WeakMap();
   // A* can lower the cost of a queued square. Track its heap position so
   // changing a route doesn't require searching or duplicating the whole list.
   class Frontier {
@@ -288,7 +289,7 @@
     if (grounds.has(map)) return grounds.get(map);
     const { water, onBridge, groves, rocks } = map;
     const ground = new Uint8Array(NX * NY);
-    const obstacles = groves.concat(rocks);
+    const obstacles = groves.concat(rocks, map.masonry);
     for (let i = 0; i < ground.length; i++) {
       const p = point(i);
       ground[i] =
@@ -365,7 +366,8 @@
       if (!skirmish && this.mission.relays) {
         for (const [x, y, ...guards] of this.mission.relays) {
           guards.forEach((type, i) => {
-            const pos = { x: x + 64, y: y + (i - (guards.length - 1) / 2) * 48 };
+            const offset = (i - (guards.length - 1) / 2) * 48;
+            const pos = this.map.horizontal ? { x: x + offset, y: y + 64 } : { x: x + 64, y: y + offset };
             this.spawn(type, 1, pos).guard = true;
           });
         }
@@ -459,6 +461,7 @@
       const units = this.entities.map(({ target, ...e }) => ({ ...e, targetId: target?.id }));
       return {
         index: map.id,
+        terrain: map.terrainVersion,
         level,
         skirmish,
         options: this.options,
@@ -490,6 +493,10 @@
     static restore(saved) {
       const { index, level, skirmish, units, state } = structuredClone(saved);
       const world = new World(index, level, skirmish, state.fog, saved.options);
+      if (!saved.terrain || saved.terrain === 1) {
+        Object.assign(world, originalBattlefield(index));
+        world.ground = terrainGrid(world.map);
+      }
       Object.assign(world, state);
       // Battles started before Dust Run had a marked mine keep the original delivery goal.
       if (world.forwardMine && !state.forwardMine) {

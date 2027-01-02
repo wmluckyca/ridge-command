@@ -23,6 +23,7 @@
     }
   }
   const record = read('medals', {});
+  const forces = Art.canvas(Ridge.W, Ridge.H);
   let checkpoint = read('battle');
   let mission = checkpoint?.index ?? missions.findIndex((_, i) => !record[i]);
   if (!missions[mission]) mission = 0;
@@ -112,11 +113,17 @@
         (skirmish
           ? {
               pine: 'Pine forest',
-              dunes: 'Desert',
-              snow: 'Alpine',
-              marsh: 'Wetlands',
-              ash: 'Badlands',
-              autumn: 'Woodlands',
+              dunes: 'Desert oasis',
+              snow: 'Glacier',
+              marsh: 'Marsh lakes',
+              ash: 'Lava fields',
+              autumn: 'River delta',
+              coast: 'Beachhead',
+              quarry: 'Open pit',
+              harbor: 'Seaport',
+              airfield: 'Arctic runway',
+              highway: 'Desert highway',
+              citadel: 'Fortified city',
             }[m.biome]
           : m.role) +
         '</small></span>';
@@ -176,6 +183,18 @@
     const ui = $('annotations');
     ui.replaceChildren();
     const map = maps[mission];
+    // The same terrain can start with a convoy or a full base. Draw the chosen deployment
+    // separately so the preview also respects faction bonuses and fog of war.
+    const battle = new Ridge.World(mission, level, skirmish, $('fog').checked, settings);
+    const c = forces.getContext('2d');
+    c.clearRect(0, 0, forces.width, forces.height);
+    for (const unit of battle.entities.filter((u) => battle.visible(u)).sort((a, b) => a.y - b.y)) {
+      c.save();
+      c.translate(unit.x, unit.y);
+      Art.sprite(c, unit);
+      c.restore();
+    }
+    ui.append(forces);
     function pin(p, color, gold = false) {
       const mark = document.createElement('span');
       mark.className = gold ? 'gold' : '';
@@ -185,8 +204,7 @@
       ui.append(mark);
     }
     for (const p of map.spawns.filter((p) => p.type === 'hq')) pin(p, p.team ? '#ff735d' : '#6ed4ff');
-    const targets = new Ridge.World(mission, level, skirmish, false, settings).targets;
-    for (const p of targets) pin(p, '#ffcf59', true);
+    for (const p of battle.targets) pin(p, '#ffcf59', true);
     for (const b of $('mission-list').children) {
       const id = Number(b.dataset.map);
       b.classList.toggle('active', id === mission);

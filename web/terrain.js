@@ -84,17 +84,31 @@
   ];
   function mapRoads(map) {
     if (!map.id) return roads;
+    if (map.horizontal)
+      return [
+        [30, [-10, 389, 450, 390, 1400, 395, 2060, 390]],
+        ...map.bridges.map((x) => [26, [x, 390, x, 480, x, 550, x, 644]]),
+        [20, [233, 210, 493, 179, 580, 345, 588, 390]],
+      ];
+    if (map.biome === 'citadel' || map.biome === 'airfield') return [];
     const y = map.offset;
-    const lanes = map.bridges.length ? map.bridges : map.id === 1 ? [323, 690, 1034] : [180, 642, 950];
+    const routes = {
+      dunes: [325, 690, 980],
+      marsh: [347, 948],
+      ash: [178, 640, 1102],
+      coast: [532, 748],
+      quarry: [390, 890],
+      highway: [637],
+    };
+    const lanes = map.bridges.length ? map.bridges : routes[map.biome];
     const links = lanes.map((b) => {
       const dest = map.bridges.length ? map.river(b) : W / 2;
-      return [22, [545, 886 + y, 710, 832 + y, dest - 230, b, dest + 42, b]];
+      return [22, [545 + map.shift, 886 + y, 710 + map.shift, 832 + y, dest - 230, b, dest + 42, b]];
     });
     return [
       ...links,
-      [26, [-20, 770 + y, 233, 720 + y, 325, 945 + y, 545, 886 + y]],
-      [14, [100, 1046 + y, 294, 1023 + y, 412, 940 + y, 545, 886 + y]],
-      [17, [547, 884 + y, 490, 656 + y, 523, 448 + y, 305, -15]],
+      [26, [-20, 770 + y, 233, 720 + y, 325, 945 + y, 545 + map.shift, 886 + y]],
+      [14, [100, 1046 + y, 294, 1023 + y, 412, 940 + y, 545 + map.shift, 886 + y]],
     ];
   }
   function paths(map) {
@@ -123,15 +137,12 @@
           c.stroke();
         }
       }
-      for (const [x, y, rx, ry] of [
-        [281, 804, 113, 92],
-        [530, 710, 118, 90],
-        [411, 1011, 100, 83],
-        [721, 827, 55, 51],
-        [530, 871, 190, 126],
-      ]) {
+      for (const { x, y, type } of map.spawns) {
+        if (flip || !['hq', 'factory', 'refinery', 'tower'].includes(type)) continue;
+        const rx = type === 'tower' ? 55 : 112,
+          ry = rx * 0.8;
         c.save();
-        c.translate(x, y + map.offset);
+        c.translate(x, y);
         c.scale(rx, ry);
         const g = c.createRadialGradient(0, 0, 0.4, 0, 0, 1.5);
         g.addColorStop(0, '#a2a2a2');
@@ -153,9 +164,9 @@
       [154, 127, 85],
     ],
     dunes: [
-      [161, 94, 54],
-      [234, 190, 115],
-      [158, 109, 73],
+      [193, 136, 66],
+      [255, 221, 142],
+      [168, 110, 59],
     ],
     snow: [
       [143, 173, 192],
@@ -163,45 +174,135 @@
       [117, 139, 150],
     ],
     marsh: [
-      [46, 90, 71],
-      [128, 151, 81],
-      [145, 130, 86],
+      [45, 73, 54],
+      [146, 167, 74],
+      [140, 125, 76],
     ],
     ash: [
-      [52, 56, 65],
-      [115, 103, 98],
-      [147, 108, 91],
+      [49, 46, 56],
+      [103, 84, 83],
+      [124, 90, 82],
     ],
     autumn: [
       [111, 104, 51],
       [192, 149, 63],
       [159, 113, 76],
     ],
+    coast: [
+      [44, 107, 84],
+      [144, 178, 104],
+      [175, 151, 100],
+    ],
+    quarry: [
+      [124, 54, 39],
+      [213, 121, 77],
+      [202, 148, 104],
+    ],
+    harbor: [
+      [64, 83, 92],
+      [117, 136, 136],
+      [86, 91, 96],
+    ],
+    airfield: [
+      [94, 136, 172],
+      [194, 225, 239],
+      [126, 153, 168],
+    ],
+    highway: [
+      [161, 79, 54],
+      [239, 156, 91],
+      [162, 92, 62],
+    ],
+    citadel: [
+      [50, 59, 76],
+      [93, 101, 118],
+      [74, 83, 98],
+    ],
+  };
+  // Deep water, shallows and the material exposed along the edge.
+  const shores = {
+    pine: [
+      [24, 87, 100],
+      [54, 151, 143],
+      [193, 168, 112],
+    ],
+    dunes: [
+      [14, 111, 119],
+      [87, 197, 162],
+      [218, 201, 132],
+    ],
+    snow: [
+      [24, 72, 117],
+      [93, 187, 225],
+      [196, 224, 240],
+    ],
+    marsh: [
+      [29, 58, 52],
+      [73, 111, 63],
+      [126, 132, 69],
+    ],
+    ash: [
+      [240, 70, 8],
+      [255, 163, 32],
+      [63, 50, 53],
+    ],
+    autumn: [
+      [47, 84, 104],
+      [88, 141, 145],
+      [208, 162, 93],
+    ],
+    coast: [
+      [13, 81, 115],
+      [58, 200, 182],
+      [235, 213, 157],
+    ],
+    quarry: [
+      [41, 67, 68],
+      [106, 137, 110],
+      [121, 58, 39],
+    ],
+    harbor: [
+      [16, 47, 73],
+      [48, 111, 139],
+      [135, 136, 129],
+    ],
   };
   function soil(c, map) {
-    const { river, shore } = map;
-    const [wet, arid, roadColor] = climates[map.biome];
+    const { biome } = map;
+    const [wet, arid, roadColor] = climates[biome];
+    const [deep, shallow, beach] = shores[biome] || shores.pine;
+    const desert = biome === 'dunes' || biome === 'highway';
+    const paved = ['harbor', 'citadel'].includes(biome);
+    const coast = biome === 'coast';
     const image = c.createImageData(W, H),
       pixels = image.data,
       road = paths(map);
     for (let y = 0; y < H; y++) {
-      const center = river(y),
-        r = shore(y);
       for (let x = 0; x < W; x++) {
         const i = (y * W + x) * 4;
-        const large = noise(x, y, 150),
-          medium = noise(x, y, 45),
+        const large = noise(x + map.id * 521, y, 150),
+          medium = noise(x, y + map.id * 317, 45),
           patch = noise(x, y, 14),
           small = noise(x, y, 5);
         const grain = (random() - 0.5) * 19 + noise(x, y, 2.2) * 23;
         const rough = patch * 15 + small * 13 + grain * 0.42;
-        const light = large * 21 + medium * 29 + rough + grain * 0.68;
-        const dry = clamp(0.38 + large * 0.9 + medium * 1.15 + patch * 0.72 + small * 0.44, 0, 1);
+        let light = large * 21 + medium * 29 + rough + grain * 0.68;
+        let dry = clamp(0.38 + large * 0.9 + medium * 1.15 + patch * 0.72 + small * 0.44, 0, 1);
+        if (desert) {
+          const wind = y + x * 0.31 + large * 150 + medium * 16;
+          dry = 0.52 + large * 0.6 + medium * 0.33;
+          light = light * 0.65 + Math.sin(wind * 0.05) * 10 + Math.sin(wind * 0.71) * 4;
+        }
+        if (paved) {
+          const seam = x % 81 === 0 || y % 63 === 0;
+          light = light * 0.6 + (seam ? -30 : noise(x - (x % 81), y - (y % 63), 55) * 21);
+          dry = 0.46 + large * 0.8 + patch * 0.29;
+        }
         const dx = clamp((x + (patch * 8 + small * 8)) | 0, 0, W - 1),
           dy = clamp((y + (medium * 11 + small * 9)) | 0, 0, H - 1);
         const value = road[(dy * W + dx) * 4];
         const dirt = clamp((value + rough * 2.1 - 33) / 156, 0, 1);
-        const bank = Math.abs(x - center) - r + patch * 14 + small * 6 + grain * 0.1;
+        const bank = map.bank(x, y) + patch * 14 + small * 6 + grain * 0.1;
         let red = wet[0] + dry * (arid[0] - wet[0]) + light,
           green = wet[1] + dry * (arid[1] - wet[1]) + light,
           blue = wet[2] + dry * (arid[2] - wet[2]) + light * 0.69;
@@ -211,24 +312,26 @@
           green += (roadColor[1] + shade - green) * dirt;
           blue += (roadColor[2] + shade - blue) * dirt;
         }
-        if (bank < 43) {
+        if (bank < (coast ? 94 : 43)) {
           if (bank < 0) {
-            const near = clamp(1 + bank / 38, 0, 1);
-            const shine = noise(x, y * 6, 22) * 12 + medium * 13 + grain * 0.21;
-            red = 24 + near * 30 + shine;
-            green = 87 + near * 64 + shine;
-            blue = 100 + near * 43 + shine;
+            const near = clamp(1 + bank / (coast ? 103 : 44), 0, 1);
+            let shine = noise(x, y * 6, 22) * 12 + medium * 13 + grain * 0.21;
+            if (coast && Math.sin(bank * 0.17 + medium * 2) + patch > 1.05) shine += 97 * near;
+            if (biome === 'ash') shine = Math.min(0, patch * 360 + small * 115) + medium * 50;
+            red = deep[0] + near * (shallow[0] - deep[0]) + shine;
+            green = deep[1] + near * (shallow[1] - deep[1]) + shine;
+            blue = deep[2] + near * (shallow[2] - deep[2]) + shine;
             if (bank > -3) {
               red += 83;
               green += 70;
               blue += 48;
             }
           } else {
-            const sand = clamp(1 - (bank + rough * 0.55 - 12) / 24, 0, 1);
-            const wet = bank < 4 ? -43 : 0;
-            red += (193 + light + wet - red) * sand;
-            green += (168 + light + wet - green) * sand;
-            blue += (112 + light + wet - blue) * sand;
+            const sand = clamp(1 - (bank + rough * 0.55 - (coast ? 48 : 12)) / (coast ? 46 : 24), 0, 1);
+            const tint = bank < 4 ? light - 43 : light;
+            red += (beach[0] + tint - red) * sand;
+            green += (beach[1] + tint - green) * sand;
+            blue += (beach[2] + tint - blue) * sand;
           }
         }
         pixels[i] = red;
@@ -241,15 +344,30 @@
     return road;
   }
 
-  function crag(c, x, y, r) {
+  // The same faceted rock silhouette takes its color from the local geology.
+  const sandstone = ['#683e2e', '#9d5b39', '#bb7042', '#80442e', '#d8965e', '#ffd89c'];
+  const granite = ['#273645', '#4f677a', '#708693', '#465766', '#a6c1d2', '#f3fbff'];
+  const basalt = ['#211e26', '#433542', '#58434b', '#392f39', '#72585d', '#997373'];
+  const stone = {
+    snow: granite,
+    airfield: granite,
+    dunes: sandstone,
+    highway: sandstone,
+    quarry: sandstone,
+    ash: basalt,
+    citadel: basalt,
+    harbor: granite,
+  };
+  function crag(c, x, y, r, biome) {
     const { poly, oval, line } = pencil(c);
     const w = r * rand(0.78, 1.22),
       h = r * rand(0.56, 0.94);
     c.save();
     c.translate(Math.round(x), Math.round(y));
     oval('#14241944', r * 0.29, r * 0.12, w * 1.12, h * 0.8);
+    const colors = stone[biome] || ['#3b4034', '#65634e', '#7f7c66', '#525144', '#a4a189', '#bdb495'];
     poly(
-      '#3b4034',
+      colors[0],
       -w,
       -h * 0.2,
       -w * 0.58,
@@ -265,11 +383,11 @@
       -w * 0.73,
       h * 0.52
     );
-    poly('#65634e', -w, -h * 0.2, -w * 0.51, -h * 0.85, -w * 0.37, h * 0.26, -w * 0.72, h * 0.49);
-    poly('#7f7c66', -w * 0.6, -h * 0.81, w * 0.31, -h * 0.91, w * 0.26, h * 0.42, -w * 0.45, h * 0.3);
-    poly('#525144', w * 0.45, -h * 0.86, w * 0.94, -h * 0.4, w * 0.83, h * 0.26, w * 0.2, h * 0.48);
+    poly(colors[1], -w, -h * 0.2, -w * 0.51, -h * 0.85, -w * 0.37, h * 0.26, -w * 0.72, h * 0.49);
+    poly(colors[2], -w * 0.6, -h * 0.81, w * 0.31, -h * 0.91, w * 0.26, h * 0.42, -w * 0.45, h * 0.3);
+    poly(colors[3], w * 0.45, -h * 0.86, w * 0.94, -h * 0.4, w * 0.83, h * 0.26, w * 0.2, h * 0.48);
     poly(
-      pick(['#a4a189', '#93917e', '#99947c']),
+      colors[4],
       -w * 0.96,
       -h * 0.36,
       -w * 0.45,
@@ -283,38 +401,98 @@
       -w * 0.56,
       -h * 0.1
     );
-    poly('#bdb495', -w * 0.95, -h * 0.34, -w * 0.46, -h * 1.14, w * 0.19, -h * 1.07, -w * 0.31, -h * 0.88);
+    poly(colors[5], -w * 0.95, -h * 0.34, -w * 0.46, -h * 1.14, w * 0.19, -h * 1.07, -w * 0.31, -h * 0.88);
+    if (random() < 0.5)
+      poly(
+        '#22122024',
+        -w * 0.91,
+        -h * 0.34,
+        -w * 0.45,
+        -h * 1.15,
+        w * 0.33,
+        -h * 1.1,
+        w * 0.8,
+        -h * 0.69,
+        w * 0.1,
+        -h * 0.2
+      );
     line('#535246', 1.35, -w * 0.63, -h * 0.17, -w * 0.27, -h * 0.4, -w * 0.23, -h * 0.79);
     line('#484639', 1, w * 0.4, h * 0.22, w * 0.42, -h * 0.22, w * 0.64, -h * 0.48);
     c.restore();
   }
-  function pine(c, tree, biome) {
+  function treeCrown(c, tree, biome) {
     const { x, y, h, light } = tree;
-    const { box, poly } = pencil(c);
+    const { box, poly, oval, line } = pencil(c);
     c.save();
     c.translate(Math.round(x), Math.round(y));
     box('#302b1c', -2, -13, 5, 14);
     box('#785637', -2, -12, 2, 12);
+    if (biome === 'highway') {
+      // Low, windblown yucca along the road.
+      for (let j = 0; j < 16; j++) {
+        const angle = rand(0.2, 3.5);
+        const dx = Math.cos(angle) * h * 0.41,
+          dy = -Math.sin(angle) * h * rand(0.25, 0.59);
+        poly('#493b21', -3, 0, dx, dy, 8, -9, 3, 0);
+        poly(light ? '#a29645' : '#787137', -2, 0, dx, dy, 3, -9);
+        line('#d5b96a', 1, 0, -5, dx, dy);
+      }
+      c.restore();
+      return;
+    }
     if (biome === 'dunes') {
-      for (const x of [-8, 0, 7]) {
-        const t = h * (x === 0 ? 0.68 : 0.35);
-        box('#484827', x - 3, -t, 7, t);
-        box('#859447', x - 3, -t, 4, t - 2);
-        box('#b3b565', x - 2, -t, 1, t - 2);
+      c.lineCap = 'round';
+      c.lineJoin = 'round';
+      for (const [x, y] of [
+        [-13, -h * 0.32],
+        [13, -h * 0.47],
+        [0, -h * 0.72],
+      ]) {
+        const elbow = x < 0 ? -h * 0.14 : -h * 0.27;
+        line('#3f4528', x ? 8 : 12, 0, x ? elbow : 0, x, elbow - 4, x, y);
+        line(light ? '#73934b' : '#647d3c', x ? 6 : 9, 0, x ? elbow : -1, x, elbow - 4, x, y);
+        line('#adc16a', 2, -2, x ? elbow : -2, x - 2, elbow - 4, x - 2, y);
+      }
+      c.restore();
+      return;
+    }
+    if (biome === 'marsh' || (biome === 'autumn' && light)) {
+      const leaves =
+        biome === 'marsh'
+          ? ['#24372a', '#374920', '#4e672f', '#748e38', '#a0ad4d']
+          : pick([
+              ['#4a251e', '#7e311d', '#b44a1a', '#dd7621', '#f8aa35'],
+              ['#562e17', '#92501d', '#be7620', '#e29d25', '#ffd661'],
+            ]);
+      c.scale(h / 68, h / 68);
+      for (const [x, y, r] of [
+        [-13, -28, 16],
+        [12, -27, 17],
+        [0, -40, 22],
+        [-3, -56, 14],
+      ]) {
+        oval(leaves[0], x, y + 4, r, r * 0.93);
+        for (let j = 0; j < 23; j++) {
+          const a = rand(0, 6.28),
+            u = Math.cos(a),
+            v = Math.sin(a);
+          const shade = Math.max(1, Math.round(2.3 - v - u * 0.67));
+          oval(leaves[shade], x + u * r * 0.66, y + v * r * 0.58, r * 0.45, r * 0.5);
+          box(leaves[Math.min(shade + 1, 4)], x + u * r * 0.89, y + v * r * 0.9, 3, 3);
+        }
+        oval(leaves[3], x - 2, y - 4, r * 0.6, r * 0.48);
       }
       c.restore();
       return;
     }
     const greens =
-      biome === 'snow'
+      biome === 'snow' || biome === 'airfield'
         ? ['#222e40', '#264657', '#517487', '#96b2bc', '#c5dce2', '#fcffff']
-        : biome === 'autumn' && light
-          ? ['#45261a', '#7c321b', '#aa4921', '#de7027', '#ffab3c', '#f9de70']
-          : biome === 'ash'
-            ? ['#241f24', '#322934', '#443940', '#584c47', '#7a5b48', '#ac774b']
-            : light
-              ? ['#203725', '#294a28', '#38602a', '#517f35', '#729638', '#a1af51']
-              : ['#132d24', '#173d2b', '#255136', '#376634', '#548143', '#839f4a'];
+        : biome === 'ash'
+          ? ['#241f24', '#322934', '#443940', '#584c47', '#7a5b48', '#ac774b']
+          : light
+            ? ['#203725', '#294a28', '#38602a', '#517f35', '#729638', '#a1af51']
+            : ['#132d24', '#173d2b', '#255136', '#376634', '#548143', '#839f4a'];
     for (let layer = 0; layer < 6; layer++) {
       const bottom = -h * (0.09 + layer * 0.135),
         w = h * (0.29 - layer * 0.031),
@@ -350,10 +528,14 @@
     c.restore();
   }
 
-  function bridge(c, y, river) {
+  function bridge(c, b, map) {
     const { box, line, poly, oval } = pencil(c);
     c.save();
-    c.translate(Math.round(river(y)), y);
+    if (map.horizontal) {
+      c.translate(b, H / 2);
+      c.rotate(Math.PI / 2);
+      c.scale(1.55, 1);
+    } else c.translate(Math.round(map.river(b)), b);
     poly('#0a1b1e77', -102, 43, 104, 43, 114, 77, -85, 79);
     box('#252f30', -119, -53, 238, 112);
     for (const x of [-109, -53, 41, 98]) {
@@ -502,7 +684,7 @@
     }
   }
   function makeTerrain(map) {
-    const { groves, rocks, shore, ore, river, bridges, biome } = map;
+    const { groves, rocks, ore, bridges, biome } = map;
     seed = 5538841 + map.id * 573;
     const img = canvas(W, H),
       c = img.getContext('2d', { alpha: false });
@@ -511,9 +693,19 @@
     for (let j = 0; j < 48000; j++) {
       const x = (random() * W) | 0,
         y = (random() * H) | 0,
-        d = Math.abs(x - river(y)) - shore(y);
+        d = map.bank(x, y);
       if (d < -4) {
-        box(pick(['#88ede636', '#16424a4f', '#a8e4ce36']), x, y, rand(3, 19), 1);
+        box(
+          biome === 'ash' ? '#ffe48588' : pick(['#88ede636', '#16424a4f', '#a8e4ce36']),
+          x,
+          y,
+          rand(3, 19),
+          1
+        );
+        continue;
+      }
+      if (['citadel', 'harbor', 'quarry'].includes(biome)) {
+        box(random() < 0.5 ? '#24191928' : '#ffeec32b', x, y, rand(1, 6), 1.5);
         continue;
       }
       if (road[4 * (y * W + x)] > 116 || d < 18 || random() < 0.23) {
@@ -523,11 +715,11 @@
         continue;
       }
       const color = pick(
-        biome === 'snow'
+        biome === 'snow' || biome === 'airfield'
           ? ['#ffffffd0', '#61849750', '#bed6e7af']
           : biome === 'ash'
             ? ['#2e242b98', '#6954568a', '#aa4b2775']
-            : biome === 'dunes'
+            : biome === 'dunes' || biome === 'highway'
               ? ['#91582d8c', '#b899608b', '#fbdb90a1']
               : ['#a9a24c9c', '#5d632e88', '#3a581da1', '#a0ab4b8c', '#ebcd706e']
       );
@@ -553,31 +745,39 @@
         );
       } else oval(color, x, y, rand(1.5, 6), rand(0.4, 1.7));
     }
-    for (let j = 0; bridges.length && j < 650; j++) {
-      const y = random() * H,
-        x = river(y) + (random() < 0.5 ? 1 : -1) * (shore(y) + rand(-7, 18));
-      crag(c, x, y, rand(1.5, random() < 0.13 ? 12 : 5));
+    for (let j = 0; j < 19000; j++) {
+      const x = random() * W,
+        y = random() * H;
+      const d = map.bank(x, y);
+      if (d > -7 && d < 18 && !map.horizontal) crag(c, x, y, rand(1.5, random() < 0.13 ? 12 : 5), biome);
     }
-    for (const b of bridges) bridge(c, b, river);
-    c.save();
-    c.translate(0, map.offset);
-    outpostDetails(c);
-    c.restore();
-    c.save();
-    c.translate(W, H);
-    c.rotate(Math.PI);
-    c.translate(0, map.offset);
-    outpostDetails(c);
-    c.restore();
+    Art.landmarks(c, map, rand);
+    for (const b of bridges) bridge(c, b, map);
+    if (!['coast', 'harbor', 'citadel', 'airfield'].includes(biome)) {
+      for (const flip of [false, true]) {
+        c.save();
+        if (flip) {
+          c.translate(W, H);
+          c.rotate(Math.PI);
+        }
+        c.translate(map.shift, map.offset);
+        outpostDetails(c);
+        c.restore();
+      }
+    }
     for (const o of ore) copper(c, o.x, o.y);
     const foliage = [];
     for (const g of groves) {
+      if (['harbor', 'citadel', 'quarry'].includes(biome)) {
+        Art.industrialBlock(c, g, biome, rand);
+        continue;
+      }
       for (let j = 0; j < g.r * g.r * 0.026; j++) {
         const a = random() * Math.PI * 2,
           r = Math.sqrt(random()) * g.r;
         const x = g.x + Math.cos(a) * r,
           y = g.y + Math.sin(a) * r;
-        if (Math.abs(x - river(y)) < shore(y) + 21) continue;
+        if (map.water(x, y, 21)) continue;
         oval(
           pick(biome === 'snow' ? ['#3d56692d', '#627c9b42'] : ['#2e451f4d', '#2931214f', '#55613278']),
           x,
@@ -586,14 +786,15 @@
           rand(6, 17)
         );
       }
-      for (let j = 0; j < g.r * g.r * 0.0074 + 1; j++) {
+      const density = biome === 'dunes' || biome === 'highway' ? 0.0034 : 0.0074;
+      for (let j = 0; j < g.r * g.r * density + 1; j++) {
         const a = random() * Math.PI * 2,
           r = Math.sqrt(random()) * g.r;
         const x = g.x + Math.cos(a) * r,
           y = g.y + Math.sin(a) * r;
-        if (Math.abs(x - river(y)) < shore(y) + 14 || ore.some((o) => distance(o, { x, y }) < 74)) continue;
+        if (map.water(x, y, 14) || ore.some((o) => distance(o, { x, y }) < 74)) continue;
         const h = rand(38, 86) * (r > g.r * 0.9 ? 0.8 : 1);
-        foliage.push({ x, y, h, light: random() < 0.43 });
+        foliage.push({ x, y, h, light: random() < (biome === 'autumn' ? 0.82 : 0.43) });
         oval('#161e20a3', x, y, h * 0.28, h * 0.13);
         poly(
           '#14201d80',
@@ -626,7 +827,8 @@
       }
     }
     foliage.sort((a, b) => a.y - b.y);
-    for (const tree of foliage) tree.rock ? crag(c, tree.x, tree.y, tree.rock) : pine(c, tree, biome);
+    for (const tree of foliage)
+      tree.rock ? crag(c, tree.x, tree.y, tree.rock, biome) : treeCrown(c, tree, biome);
     return img;
   }
   window.Art = { canvas, pencil, makeTerrain };

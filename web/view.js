@@ -45,6 +45,13 @@
         this.map = map;
         this.shade = canvas(W / 4, H / 4);
         this.terrain = Art.makeTerrain(map);
+        this.ripples = [];
+        for (let i = 0; i < 950; i++) {
+          const x = (i * 1179.3) % W,
+            y = (i * 179) % H;
+          if (map.water(x, y, -12) && !map.onBridge(x, y, -16))
+            this.ripples.push({ x, y, width: 6 + 6 * Math.sin(i) });
+        }
         this.miniBase = canvas(this.mini.width, this.mini.height);
         const ctx = this.miniBase.getContext('2d', { alpha: false });
         ctx.imageSmoothingQuality = 'high';
@@ -79,9 +86,9 @@
     }
     home() {
       this.zoom = 1;
-      const x = 536,
-        y = 882 + this.map.offset;
-      this.focus(this.map.reverse ? W - x : x, this.map.reverse ? H - y : y);
+      const hq = this.map.spawns.find((p) => p.type === 'hq' && !p.team);
+      const sign = this.map.reverse ? -1 : 1;
+      this.focus(hq.x + 260 * sign, hq.y + 87 * sign);
     }
     magnify(factor, p = { x: this.w / 2, y: this.h / 2 }) {
       const pt = this.world(p);
@@ -178,13 +185,11 @@
     environment(t) {
       const c = this.c,
         { oval, box } = pencil(c);
-      const { river, bridges } = this.map;
-      for (let i = 0; bridges.length && i < 170; i++) {
-        const y = (i * 179 + t * 12) % H,
-          x = river(y) + Math.sin(i * 10) * 46;
-        if (bridges.some((b) => Math.abs(b - y) < 68)) continue;
-        c.globalAlpha = 0.16 + 0.13 * Math.sin(t * 1.7 + i);
-        box('#cdf4e5', x, y, 6 + 6 * Math.sin(i), 1.5);
+      const tint = this.map.biome === 'ash' ? '#fff278' : '#cdf4e5';
+      for (const { x, y, width } of this.ripples) {
+        const wave = t * 1.7 + y;
+        c.globalAlpha = 0.16 + 0.13 * Math.sin(wave);
+        box(tint, x, y + 6 * Math.sin(wave * 0.5), width, 1.5);
       }
       c.globalAlpha = 1;
       for (const o of this.map.ore) {
@@ -319,9 +324,27 @@
     }
     weather(t) {
       const { biome } = this.map;
-      if (!['snow', 'ash'].includes(biome)) return;
-      const snow = biome === 'snow';
+      const snow = biome === 'snow' || biome === 'airfield';
+      const storm = biome === 'citadel',
+        dust = biome === 'highway';
+      if (!snow && !storm && !dust && biome !== 'ash') return;
       const { box } = pencil(this.c);
+      if (storm || dust) {
+        const c = this.c;
+        c.save();
+        c.beginPath();
+        for (let k = 0; k < (storm ? 820 : 240); k++) {
+          const x = (k * 691.73 + t * (storm ? 184 : 233)) % W;
+          const y = (k * 235.37 + t * (storm ? 670 : 19)) % H;
+          c.moveTo(x, y);
+          c.lineTo(x + (storm ? 4 : 17), y + (storm ? 15 : 1));
+        }
+        c.strokeStyle = storm ? '#c3e8ff38' : '#ffe19d69';
+        c.lineWidth = 1.4;
+        c.stroke();
+        c.restore();
+        return;
+      }
       for (let k = 1; k < (snow ? 460 : 175); k++) {
         const x = (k * 691.73 + t * 25 + 13 * Math.sin(t + k)) % W;
         const y = (k * 235.37 + (t % H) * (snow ? 46 : -20) + H * 21) % H;

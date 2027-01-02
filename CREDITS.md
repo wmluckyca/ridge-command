@@ -4,7 +4,7 @@
 
 ## Artwork and sound
 
-- `web/campaign.js` defines the battlefields and mission objectives. The Canvas renderer draws the terrain in `web/terrain.js` and the units and buildings in `web/sprites.js`.
+- `web/campaign.js` defines the battlefields and mission objectives. The Canvas renderer draws the terrain in `web/terrain.js`, scenery in `web/landmarks.js` and units and buildings in `web/sprites.js`.
 - The 12 previews in `web/atlas/` come from the game renderer. The README screenshot shows the mission selection screen.
 - `Mac/icon.swift` draws the app icon with Core Graphics.
 - `tools/make-effects.cjs` synthesizes the seven WAV effects in `web/audio/` from tones and noise.
