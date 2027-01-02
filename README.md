@@ -1,27 +1,31 @@
 # Ridge Command 1.0
 
+[**Play Ridge Command**](https://wmluckyca.github.io/ridge-command/) · [Download for offline play](https://github.com/wmluckyca/ridge-command/archive/refs/heads/main.zip)
+
 *Mine the copper. Hold the bridges. Break the Pact.*
 
-Ridge Command is a single-player real-time strategy game you can play offline in a desktop browser. Command tanks, aircraft and ships against the Ember Pact in the **18-mission Copper Ridge campaign**, or set up a custom skirmish against the computer.
+Ridge Command is a single-player real-time strategy game for desktop browsers. Command tanks, aircraft and ships against the Ember Pact in the **18-mission Copper Ridge campaign**, or set up a custom skirmish against the computer.
 
 [![Chapter III gameplay. Destroyers defend a buoy, a landing craft delivers tanks to an island, and warships escort three freighters.](docs/media/chapter-iii.gif)](docs/media/ridge-command-naval-campaign.mp4?raw=1)
 
 **[Chapter III gameplay demo with sound](docs/media/ridge-command-naval-campaign.mp4?raw=1)** · All six naval missions in 30 seconds · 720p MP4
 
-[Play offline](#play-in-a-desktop-browser) · [Naval missions](#naval-missions-in-chapter-iii) · [Carrier controls](#fly-from-a-carrier) · [First 12 missions](#chapters-i-and-ii) · [Controls](#controls)
+[How to play](#play-in-a-desktop-browser) · [Naval missions](#naval-missions-in-chapter-iii) · [Carrier controls](#fly-from-a-carrier) · [First 12 missions](#chapters-i-and-ii) · [Controls](#controls)
 
 ## Play in a desktop browser
 
-1. On GitHub, choose **Code → Download ZIP** and extract the whole archive, or clone the repository.
-2. Open the project folder and double-click **`index.html`**. Keep the `web/` folder next to it.
-3. Open **Campaign**. Start with **01 Ridgeline** to learn the basics or choose **13–18 → 13 Coastal Patrol** to command a fleet. Click **Start Mission**.
+**Online** — [Open the game](https://wmluckyca.github.io/ridge-command/) in a desktop browser. No installation or account required.
 
-The browser version includes all 18 missions, skirmishes and sound effects. **No installation, build or web server is required.** You only need `Mac/` and `build.command` to build the [optional Mac app](#optional-mac-app).
+**Offline** — [Download the ZIP](https://github.com/wmluckyca/ridge-command/archive/refs/heads/main.zip) and extract the entire archive, or clone the repository. Double-click **`index.html`** in the project folder. Keep `web/` next to it. All missions, skirmishes and sound effects work without a build or local server.
+
+Choose **Campaign**. Start with **01 Ridgeline** to learn the basics or choose **13–18 → 13 Coastal Patrol** to command a fleet. Click **Start Mission**.
+
+Use a keyboard and mouse or trackpad. The controls are designed for a desktop window of at least 940 × 600 pixels. Some controls fall outside the screen on phones.
 
 | Platform | Browsers to try | Playtest status |
 | --- | --- | --- |
 | Windows | Edge or Chrome | Confirmed playable |
-| macOS | Safari or Chrome | Tested in WebKit |
+| macOS | Chrome, Firefox or Safari | Tested in Chrome, Firefox and WebKit |
 | Linux | Firefox or Chrome | Untested |
 
 All 18 battlefields are available immediately. Choose **01–06**, **07–12** or **13–18** above the mission list. The briefing shows your starting forces and known enemy positions. Your first order or purchase starts the clock.
@@ -160,29 +164,17 @@ The **Air** tab contains the helipad, aircraft and radar. Gunships fly over obst
 
 ## Local saves
 
-The Mac app and each browser store progress separately. If you play in a browser, reopen the same file in the same browser to find your save.
+Progress stays in the browser profile you used to play. Return to the same website or reopen the same local file to resume. The website, offline files and the former Mac app have separate saves. Progress does not transfer automatically between them.
 
 The game keeps one current battle, saved about every ten seconds and when you pause or return to mission selection. Choose **Resume** to continue it. Starting a different battle replaces the previous battle after confirmation. Wins and losses clear the battle save. Campaign completion marks are separate.
 
 Battles saved before the terrain update keep their original routes and base positions. Start a new battle to play the redesigned map.
 
-## Optional Mac app
-
-The [`Mac/`](Mac/) folder contains the Swift code that runs the same browser game in a standalone macOS window using WebKit. It adds native menus, full-screen controls, an app icon and native audio playback.
-
-To build the app on macOS 13 or later with Xcode installed, open Terminal in the project folder and run the [build script](build.command).
-
-```sh
-zsh build.command
-```
-
-Double-click **Ridge Command.app** in the project folder to play. The script signs the app ad hoc for local use. Distributing a downloadable Mac app would involve separate Developer ID signing and [notarization](https://developer.apple.com/documentation/security/notarizing-macos-software-before-distribution).
-
 ## Development
 
 The root `index.html` opens `web/index.html`. The [`web/`](web/) folder contains the entire game, including the JavaScript simulation, Canvas renderer, maps and sound effects.
 
-The Mac app uses AVAudioPlayer and the browser uses HTML audio to play the same WAV files. Run `node tools/make-effects.cjs` to regenerate them. Run `node --test tests/*.test.cjs` with Node 18 or newer to test gameplay and sound. No npm dependencies are required.
+Run `node --test tests/*.test.cjs` with Node 18 or newer to test gameplay and sound. Run `node tools/make-effects.cjs` to regenerate the WAV files. No npm dependencies are required.
 
 ## License and credits
 

@@ -1,6 +1,5 @@
 (function () {
   'use strict';
-  const native = window.webkit?.messageHandlers?.gameAudio;
   const players = new Map();
   const spacing = { shot: 85, boom: 200, salvo: 165, torpedo: 185, launch: 500, sonar: 1500 };
   const last = new Map();
@@ -12,14 +11,6 @@
       const now = performance.now();
       if (now - (last.get(name) ?? -Infinity) < spacing[name]) return false;
       last.set(name, now);
-    }
-    if (native) {
-      try {
-        if (await native.postMessage(name)) return true;
-      } catch {
-        // A missing or unavailable native player can use the browser path.
-      }
-      if (muted) return false;
     }
     try {
       // Start inside the click handler, including on the first interaction.
@@ -41,7 +32,6 @@
   function setMuted(value) {
     muted = value;
     if (muted) {
-      native?.postMessage('stop').catch(() => {});
       for (const pool of players.values()) for (const player of pool) player.pause();
     }
   }

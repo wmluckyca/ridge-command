@@ -7,7 +7,6 @@
 - `web/campaign.js` defines the battlefields and mission objectives. The Canvas renderer draws the terrain in `web/terrain.js`, scenery in `web/landmarks.js` and units and buildings in `web/sprites.js`.
 - `web/navy.js` adds the naval maps, missions and fleet tactics. `web/naval-art.js` draws ships, coastal defenses and shoreline scenery.
 - The 18 previews in `web/atlas/` come from the game renderer. The README screenshots, animated preview and gameplay video show Ridge Command running in WebKit. The demo pairs excerpts from all six naval missions on Regular difficulty with the game's sound effects.
-- `Mac/icon.swift` draws the app icon with Core Graphics.
 - `tools/make-effects.cjs` synthesizes the eleven WAV effects in `web/audio/` from tones and noise.
 
 ## Design references

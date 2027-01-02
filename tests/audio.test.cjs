@@ -4,13 +4,18 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 
-function load(postMessage) {
+function load({ blockFirstPlay = false } = {}) {
   const played = [];
   class Audio {
     constructor(src) {
       this.src = src;
+      this.paused = true;
     }
     play() {
+      if (blockFirstPlay) {
+        blockFirstPlay = false;
+        return Promise.reject(new Error('Playback blocked'));
+      }
       this.paused = false;
       played.push(this);
       return Promise.resolve();
@@ -19,36 +24,31 @@ function load(postMessage) {
       this.paused = true;
     }
   }
-  const window = postMessage ? { webkit: { messageHandlers: { gameAudio: { postMessage } } } } : {};
+  const window = {};
   const source = fs.readFileSync(path.join(__dirname, '../web/audio.js'), 'utf8');
   vm.runInNewContext(source, { window, Audio, performance: { now: () => 0 } });
   return { effects: window.Effects, played };
 }
 
-test('the first click and test use Mac playback immediately, mute stops active effects', async () => {
-  const actions = [];
-  const { effects, played } = load(async (name) => {
-    actions.push(name);
-    return true;
-  });
-  await effects.play('click');
+test('the first click plays immediately, mute pauses every effect and unmute restores playback', async () => {
+  const { effects, played } = load();
+  const first = effects.play('click');
+  assert.equal(played[0].src, 'audio/click.wav');
+  assert.equal(await first, true);
   await effects.play('test');
   effects.setMuted(true);
-  await effects.play('alert');
+  assert.ok(played.every((player) => player.paused));
+  assert.equal(await effects.play('alert'), false);
   effects.setMuted(false);
-  await effects.play('deploy');
-  assert.deepEqual(actions, ['click', 'test', 'stop', 'deploy']);
-  assert.equal(played.length, 0);
+  assert.equal(await effects.play('deploy'), true);
+  assert.deepEqual(played.map((p) => p.src), ['audio/click.wav', 'audio/test.wav', 'audio/deploy.wav']);
 });
 
-test('a rejected native play falls back to the bundled wave and respects mute', async () => {
-  const { effects, played } = load(async () => {
-    throw new Error('No native player');
-  });
+test('a blocked browser sound check can be retried', async () => {
+  const { effects, played } = load({ blockFirstPlay: true });
+  assert.equal(await effects.play('test'), false);
   assert.equal(await effects.play('test'), true);
   assert.equal(played[0].src, 'audio/test.wav');
-  effects.setMuted(true);
-  assert.equal(played[0].paused, true);
 });
 
 test('browser playback handles the first shot and limits simultaneous gunfire', async () => {
@@ -92,21 +92,12 @@ test('bundled effects have audible PCM samples and the sound check has two disti
   }
 });
 
-test('naval effects play through both audio paths and simultaneous contacts share a single ping', async () => {
+test('naval effects use the bundled WAV files and simultaneous contacts share a single ping', async () => {
   const names = ['salvo', 'torpedo', 'launch', 'sonar'];
-  const actions = [];
-  const mac = load(async (name) => {
-    actions.push(name);
-    return true;
-  });
-  const browser = load();
-  for (const name of [...names, 'sonar']) {
-    await mac.effects.play(name);
-    await browser.effects.play(name);
-  }
-  assert.deepEqual(actions, names);
+  const { effects, played } = load();
+  for (const name of [...names, 'sonar']) await effects.play(name);
   assert.deepEqual(
-    browser.played.map((player) => player.src),
+    played.map((player) => player.src),
     names.map((name) => 'audio/' + name + '.wav')
   );
 });
