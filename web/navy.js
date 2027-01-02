@@ -144,7 +144,7 @@
       goal: 'patrol',
       objective: 'Secure the three buoys',
       brief:
-        'Select ships and move to each gold buoy. Hold the ring for 6 seconds without enemy ships nearby. Return damaged ships to your yard for repairs.',
+        'Send the Ridge Fleet to the gold buoys. Hold each ring for 6 seconds without enemy ships nearby. Return damaged ships to your yard for repairs.',
       victory: 'The shipping lane is open. Armored docks on the far coast are sending reinforcements.',
       baseY: 830,
       cash: 1650,
@@ -295,7 +295,7 @@
       brief:
         'Sink the marked carrier and land troops on the island relay to disable the HQ shield. Escort your carrier and bombard HQ from the coast.',
       victory:
-        'The fortress has fallen. Your fleet controls the sea and the last Pact garrison has surrendered.',
+        'The fortress has fallen. The last Pact garrison has surrendered, and the Ridge Fleet controls the sea.',
       baseY: 800,
       cash: 2700,
       first: 18,

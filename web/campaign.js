@@ -72,7 +72,7 @@
       goal: 'hq',
       objective: 'Destroy the enemy HQ',
       brief:
-        'The Ember Pact controls the eastern bank. Cross either bridge and take out their headquarters. Keep your artillery behind your tanks.',
+        'Lead the Ridge Guard across either bridge and destroy the Ember Pact HQ on the eastern bank. Keep your artillery behind your tanks.',
       victory: 'The eastern bank is secure. Our harvesters can reach the southern mines.',
       offset: 0,
       cash: 1250,
@@ -573,7 +573,7 @@
       duration: 210,
       objective: 'Protect HQ for 3:30',
       brief:
-        'Hold the eastern airfield for three and a half minutes. Watch both ends of the runway. Train rocket teams, interceptors and sentries to stop gunships.',
+        'Protect HQ for 3:30 while Ridge Air Command evacuates civilians. Guard both ends of the runway against gunships with rocket teams, interceptors and sentries.',
       victory: 'The last civilians made it across the pass. The airfield is ours.',
       offset: 12,
       reverse: true,
@@ -628,7 +628,7 @@
       objective: 'Deliver 5,600 in 4:30, including 1,400 from the marked mine',
       brief:
         'Deliver 5,600 copper in 4:30, including 1,400 from the marked mine. Clear the sentry, then send a harvester to the marked copper.',
-      victory: 'The convoy beat the dust storm. The ridge guard has the supplies for one final push.',
+      victory: 'The convoy beat the dust storm. The Ridge Guard has the supplies for one final push.',
       offset: -264,
       cash: 1550,
       first: 21,

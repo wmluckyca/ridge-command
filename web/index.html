@@ -8,9 +8,13 @@
       content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'none'"
     />
     <title>Ridge Command</title>
-    <link rel="stylesheet" href="style.css?v=mobile-build" />
-    <script defer src="navy.js?v=landscape"></script>
-    <script defer src="campaign.js?v=landscape"></script>
+    <meta
+      name="description"
+      content="Command the land. Control the skies. Rule the seas. Play Ridge Command, a free real-time strategy game with 18 missions and custom skirmishes."
+    />
+    <link rel="stylesheet" href="style.css?v=forces" />
+    <script defer src="navy.js?v=forces"></script>
+    <script defer src="campaign.js?v=forces"></script>
     <script defer src="engine.js?v=landscape"></script>
     <script defer src="terrain.js"></script>
     <script defer src="landmarks.js"></script>
@@ -91,7 +95,7 @@
     <section id="operations" aria-label="Mission selection">
       <div id="command-bar">
         <div id="brand">
-          <p>Mine the copper. Hold the bridges. Break the Pact.</p>
+          <p>Command the land. Control the skies. Rule the seas.</p>
         </div>
         <div class="switcher">
           <button id="campaign">Campaign</button><button id="skirmish">Skirmish</button>
@@ -300,16 +304,16 @@
             <button id="deploy-here">Deploy HQ <kbd>D</kbd></button>
           </div>
           <div id="tabs">
-            <button class="active" id="units">
+            <button class="active" id="units" title="Ridge Guard · Vehicles and infantry">
               <svg><use href="#tank-icon" /></svg>Units
             </button>
             <button id="buildings">
               <svg><use href="#build-icon" /></svg>Build
             </button>
-            <button id="air" title="Aircraft, helipads and radar">
+            <button id="air" title="Ridge Air Command · Aircraft, helipads and radar">
               <svg><use href="#radar" /></svg>Air
             </button>
-            <button id="navy" title="Ships and coastal defenses" hidden>
+            <button id="navy" title="Ridge Fleet · Ships and coastal defenses" hidden>
               <svg><use href="#ship-icon" /></svg>Navy
             </button>
           </div>
