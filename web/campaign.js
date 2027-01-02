@@ -599,10 +599,11 @@
       biome: 'dunes',
       goal: 'harvest',
       quota: 5600,
+      forwardMine: { index: 5, quota: 1400 }, // Eastern deposit of the third mirrored pair.
       deadline: 270,
-      objective: 'Deliver 5,600 copper in 4:30',
+      objective: 'Deliver 5,600 in 4:30, including 1,400 from the marked mine',
       brief:
-        'Deliver 5,600 copper in four and a half minutes. Raiders target harvesters. Use a second mining route and guard both deposits. Spending copper is safe.',
+        'Deliver 5,600 copper in 4:30, including 1,400 from the marked mine. Clear the sentry, then select a harvester and click the marked copper.',
       victory: 'The convoy beat the dust storm. The ridge guard has the supplies for one final push.',
       offset: -264,
       cash: 1550,

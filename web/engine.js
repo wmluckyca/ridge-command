@@ -327,6 +327,10 @@
       this.enemyFlight = null;
       this.goal = skirmish ? 'hq' : this.mission.goal;
       this.delivered = 0;
+      if (!skirmish && this.mission.forwardMine) {
+        const { index: deposit, quota } = this.mission.forwardMine;
+        this.forwardMine = { ...this.map.ore[deposit], quota, delivered: 0 };
+      }
       this.relays =
         this.goal === 'capture' || this.goal === 'stronghold'
           ? this.map.sites.map((p) => ({ ...p, elapsed: 0, secured: false, contested: false }))
@@ -370,6 +374,7 @@
         const home = this.base();
         this.spawn('jet', 0, { x: home.x + (this.map.reverse ? -130 : 130), y: home.y });
       }
+      if (this.forwardMine) this.produce('miner', 1);
     }
     base() {
       return this.entities.find((v) => !v.team && (v.type === 'hq' || v.type === 'mobile') && v.hp > 0);
@@ -469,6 +474,7 @@
           alert,
           cycle,
           delivered,
+          forwardMine: this.forwardMine,
           relays,
           kills,
           losses,
@@ -485,6 +491,14 @@
       const { index, level, skirmish, units, state } = structuredClone(saved);
       const world = new World(index, level, skirmish, state.fog, saved.options);
       Object.assign(world, state);
+      // Battles started before Dust Run had a marked mine keep the original delivery goal.
+      if (world.forwardMine && !state.forwardMine) {
+        delete world.forwardMine;
+        world.mission = {
+          ...world.mission,
+          brief: 'Deliver 5,600 copper in 4:30. In this saved battle, every deposit counts toward the full quota.',
+        };
+      }
       const ids = new Map(units.map((u) => [u.id, u]));
       for (const u of units) {
         u.target = ids.get(u.targetId) || null;
@@ -500,9 +514,13 @@
       if (this.goal === 'stronghold') return this.relays.some((r) => !r.secured);
       return this.goal === 'siege' && this.entities.some((e) => e.team && e.type === 'power' && e.hp > 0);
     }
+    get minePending() {
+      return !!this.forwardMine && this.forwardMine.delivered < this.forwardMine.quota;
+    }
     get targets() {
       switch (this.goal) {
         case 'harvest':
+          if (this.minePending) return [this.forwardMine];
           return this.owned(0, 'refinery').length ? this.owned(0, 'refinery') : this.owned(0, 'hq');
         case 'hold':
           return this.owned(0, 'hq');
@@ -525,7 +543,8 @@
       switch (this.goal) {
         case 'harvest':
           return (
-            this.delivered.toLocaleString('en-US') +
+            (this.forwardMine ? 'Total ' : '') +
+            Math.min(this.delivered, this.mission.quota).toLocaleString('en-US') +
             ' / ' +
             this.mission.quota.toLocaleString('en-US') +
             (this.mission.deadline
@@ -555,7 +574,7 @@
     objectiveTick(dt) {
       if (this.winner !== null) return;
       if (this.goal === 'harvest') {
-        if (this.delivered >= this.mission.quota) this.winner = 0;
+        if (this.delivered >= this.mission.quota && !this.minePending) this.winner = 0;
         else if (this.mission.deadline && this.time + 1e-7 >= this.mission.deadline) this.winner = 1;
       }
       if (this.goal === 'hold' && this.time + 1e-7 >= this.mission.duration) {
@@ -979,6 +998,17 @@
       if (!v.path.length) v.goal = null;
       return true;
     }
+    recordDelivery(v) {
+      const previous = this.delivered;
+      this.delivered += v.load;
+      if (!this.minePending) return;
+      if (v.forwardLoad) this.forwardMine.delivered += v.load;
+      if (!this.minePending && this.delivered < this.mission.quota) {
+        this.events.push({ kind: 'notice', text: 'Marked mine quota met · Finish at any deposit' });
+      } else if (this.minePending && previous < this.mission.quota && this.delivered >= this.mission.quota) {
+        this.events.push({ kind: 'alert', text: 'Total reached · Collect the rest from the marked mine' });
+      }
+    }
     harvest(v, dt) {
       if (v.mode === 'hold') return;
       if (v.mode === 'move') {
@@ -996,13 +1026,15 @@
         v.goal = null;
         if (v.load) {
           this.cash[v.team] += v.load;
-          if (!v.team) this.delivered += v.load;
+          if (!v.team) this.recordDelivery(v);
           this.events.push({ kind: 'income', x: ref.x, y: ref.y - 63, team: v.team, amount: v.load });
           v.load = 0;
         } else {
           v.mining += dt;
           if (v.mining >= 3.5) {
             v.load = !v.team && this.faction === 'frontier' ? 175 : 140;
+            // Orders can change the next destination while the current load is in transit.
+            if (!v.team && this.forwardMine) v.forwardLoad = distance(v.field, this.forwardMine) < 1;
             v.mining = 0;
           }
         }
@@ -1198,6 +1230,12 @@
       if (!target || !group.length) return;
       const force = group.slice(0, this.attacks.wave + this.wave + (this.ai === 'siege' ? 2 : 0));
       this.order(force, target, 'advance');
+      if (this.forwardMine && this.wave % 2) {
+        // Peel off one fast vehicle to pursue a moving convoy while the column presses on.
+        const truck = this.owned(0, 'miner').find((v) => distance(v, this.forwardMine) < 320);
+        const raider = force.find((v) => v.type === 'scout') || force.find((v) => v.type === 'tank');
+        if (truck && raider) this.order([raider], truck, 'attack');
+      }
       this.events.push({ kind: 'alert', text: 'Enemy column on the move', x: force[0].x, y: force[0].y });
     }
     tick(dt) {

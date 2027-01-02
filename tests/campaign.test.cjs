@@ -61,6 +61,7 @@ for (const [i, m] of missions.entries()) {
       assert.equal(g.construct('tower', { x: 1344, y: 208 }), '');
       assert.equal(g.construct('tower', { x: 1248, y: 688 }), '');
     }
+    if (i === 10) assert.equal(g.construct('depot', { x: 276, y: 401 }), '');
     if (i === 11) {
       assert.equal(g.construct('depot', { x: 80, y: 448 }), '');
       assert.equal(g.construct('radar', { x: 128, y: 704 }), '');
@@ -102,13 +103,18 @@ for (const [i, m] of missions.entries()) {
           g.order(army(g), enemy, 'advance');
         } else g.order(army(g), { x: 1560, y: 445 }, 'advance');
       }
-      if (i === 10 && t % 450 === 0) {
-        g.produce('gun');
-        if (g.used(0) >= 16 && g.capacity(0) === 18) {
-          for (const dx of [0, 90, -90, 150]) {
-            const p = g.site('depot', { x: g.base().x + dx, y: g.base().y + (g.map.reverse ? 130 : -130) });
-            if (!g.construct('depot', p)) break;
-          }
+      if (i === 10) {
+        // Hold the road before diverting two harvesters. Keep the first one earning at home.
+        if (t === 50 * 30) assert.equal(g.produce('miner'), '');
+        if (t % (15 * 30) === 0) {
+          g.produce('gun');
+          g.produce('tank');
+        }
+        if (t >= 45 * 30 && (t - 45 * 30) % (18 * 30) === 0) g.order(army(g), g.forwardMine, 'advance');
+        if (t === 90 * 30) {
+          const field = g.map.ore.find((o) => distance(o, g.targets[0]) < 1);
+          assert.ok(field);
+          g.order(g.owned(0, 'miner').slice(1), field, 'mine');
         }
       }
       if (i >= 4 && i !== 9 && i !== 10 && t >= 45 * 30) {
@@ -131,6 +137,10 @@ for (const [i, m] of missions.entries()) {
     if (i === 3) assert.ok(g.relays.every((r) => r.secured));
     if (i === 4) assert.equal(g.owned(1, 'factory').length, 0);
     if (i === 5) assert.equal(g.owned(1, 'power').length, 0);
+    if (i === 10) {
+      assert.ok(g.delivered >= 5600 && g.forwardMine.delivered >= 1400);
+      assert.ok(g.time <= 270);
+    }
   });
 }
 test('later missions send larger opening forces and give less time between attacks', () => {
@@ -182,6 +192,32 @@ test('leaving the Chapter II relays alone does not keep your base safe', () => {
     assert.equal(w.winner, 1, w.mission.name);
     assert.ok(w.relays.every((r) => !r.secured));
   }
+});
+
+test('Dust Run cannot be won by queuing two harvesters and two guns and waiting', () => {
+  const w = new World(10);
+  for (const type of ['miner', 'miner', 'gun', 'gun']) assert.equal(w.produce(type), '');
+  clock(w, w.mission.deadline);
+  assert.equal(w.winner, 1);
+});
+
+test('Dust Run raiders chase an exposed harvester instead of the one at home', () => {
+  const w = new World(10);
+  const truck = w.spawn('miner', 0, { x: 1000, y: 640 });
+  w.order([truck], null, 'stop');
+  clock(w, w.nextWave + 0.1);
+  assert.ok(w.owned(1).some((unit) => unit.target === truck));
+});
+
+test('the Pact funds sustained Dust Run raids with a second harvester it has to train', () => {
+  const w = new World(10);
+  const skirmish = new World(10, 1, true);
+  assert.equal(w.owned(1, 'miner').length, 1);
+  assert.equal(w.cash[1], skirmish.cash[1] - stats.miner.cost);
+  clock(w, 12);
+  clock(skirmish, 12);
+  assert.equal(w.owned(1, 'miner').length, 2);
+  assert.equal(skirmish.owned(1, 'miner').length, 1);
 });
 
 test('shield blocks all HQ damage until both generators fall', () => {

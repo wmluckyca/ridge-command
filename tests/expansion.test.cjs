@@ -187,18 +187,51 @@ test('rank accrues on kills, stops after three stripes, and improves weapon dama
   assert.ok(Math.abs(stats.tank.hp - other.hp - 44 * 1.36) < 0.001);
   assert.equal(rank(copy(w).owned(0, 'tank')[0]), 3);
 });
-test('the Dust Run deadline checks copper on the last tick and never applies in skirmish', () => {
-  for (const [amount, result] of [
-    [5599, 1],
-    [5600, 0],
+test('Dust Run credits the pickup site only at delivery, even after rerouting and resuming', () => {
+  const w = new World(10, 1, false, false, { faction: 'frontier' });
+  const home = w.owned(0, 'miner')[0];
+  const field = w.map.ore.find((p) => distance(p, w.targets[0]) < 1);
+  w.hit(w.owned(1, 'tower')[0], stats.tower.hp);
+  const forward = w.spawn('miner', 0, field);
+  tick(w, 5);
+  assert.equal(home.load, 175);
+  assert.equal(forward.load, 175);
+  w.order([home], field, 'mine');
+  w.order([forward], w.map.ore[0], 'mine');
+  const g = copy(w);
+  tick(g, 3);
+  assert.equal(g.delivered, 175);
+  assert.equal(g.forwardMine.delivered, 0);
+  tick(g, 8);
+  assert.equal(g.delivered, 350);
+  assert.equal(g.forwardMine.delivered, 175);
+  assert.equal(copy(g).forwardMine.delivered, 175);
+});
+
+test('Dust Run saves from before the marked mine retain the original quota', () => {
+  const save = new World(10).snapshot();
+  delete save.state.forwardMine;
+  save.state.delivered = 5600;
+  const w = World.restore(save);
+  w.objectiveTick(1 / 30);
+  assert.equal(w.winner, 0);
+});
+
+test('Dust Run checks both copper quotas on the last tick and neither in skirmish', () => {
+  for (const [amount, fromMine, result] of [
+    [5599, 1400, 1],
+    [5600, 1399, 1],
+    [5600, 1400, 0],
   ]) {
     const g = new World(10);
     g.time = 270;
     g.delivered = amount;
+    g.forwardMine.delivered = fromMine;
     g.objectiveTick(1 / 30);
     assert.equal(g.winner, result);
   }
   const skirmish = new World(10, 1, true);
+  assert.equal(skirmish.forwardMine, undefined);
   skirmish.time = 271;
   skirmish.objectiveTick(1 / 30);
   assert.equal(skirmish.winner, null);

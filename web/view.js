@@ -352,6 +352,30 @@
     objectives(game, t) {
       const c = this.c,
         { box, oval, line } = pencil(c);
+      if (game.minePending) {
+        const { x, y, delivered, quota } = game.forwardMine;
+        c.save();
+        c.beginPath();
+        c.arc(x, y, 72, 0, TAU);
+        c.lineWidth = 6;
+        c.strokeStyle = '#231908bb';
+        c.stroke();
+        c.lineWidth = 3;
+        c.strokeStyle = '#ffcd5c';
+        c.setLineDash([9, 6]);
+        c.stroke();
+        c.setLineDash([]);
+        c.lineWidth = 6;
+        c.beginPath();
+        c.arc(x, y, 65, -Math.PI / 2, -Math.PI / 2 + (TAU * delivered) / quota);
+        c.stroke();
+        box('#10191fef', x - 59, y - 104, 118, 24);
+        c.fillStyle = '#ffda78';
+        c.font = 'bold 14px -apple-system, sans-serif';
+        c.textAlign = 'center';
+        c.fillText('Marked mine', x, y - 87);
+        c.restore();
+      }
       for (const p of game.relays) {
         const color = p.secured ? '#58caff' : p.contested ? '#ff7357' : '#ffcd5c';
         c.save();

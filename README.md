@@ -46,8 +46,10 @@ The Pact sends larger opening forces and gives you less time to regroup as the c
 | 08 Red Quarry | Destroy the two enemy refineries with your ground and air forces. |
 | 09 Breakwater | Clear the guards at all three crossings. Keep a reserve at home for raids on your HQ. |
 | 10 Frost Line | Defend your HQ for 3 minutes 30 seconds against ground and air attacks. |
-| 11 Dust Run | Deliver 5,600 copper within 4 minutes 30 seconds. |
+| 11 Dust Run | Deliver 5,600 copper in 4:30, including 1,400 from the marked mine. |
 | 12 Storm Crown | Break through the tanks and rocket teams at both relays. Secure both sites to drop the shield, then destroy the enemy HQ. |
+
+**Dust Run.** Click the objective to find the mine inside the gold ring. Use artillery to clear the sentry, then select a harvester and click the copper. Keep one harvester earning at home and escort two more along the exposed road. Raiders chase your trucks. Each load counts toward the total when it reaches a refinery, even if you spend the copper.
 
 **Storm Crown airstrikes.** Keep one or two ground units inside each ring and cover them from outside. Three or more capturing units can draw one airstrike per relay. The red circle on the battlefield and minimap gives you five seconds to move clear. Disabling the enemy helipad with an EMP or cutting its power prevents new launches.
 

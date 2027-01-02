@@ -282,6 +282,12 @@
     $('support').querySelector('i').style.width =
       Math.max(0, 100 - (wait * 100) / (game.nextStrike === 60 ? 60 : 90)) + '%';
     $('objective-text').textContent = game.objective();
+    if (game.forwardMine) {
+      const { delivered, quota } = game.forwardMine;
+      $('objective-label').textContent = game.minePending
+        ? 'Marked mine ' + delivered.toLocaleString('en-US') + ' / ' + quota.toLocaleString('en-US')
+        : 'Marked mine complete';
+    }
     $('watts').textContent = power.draw + ' / ' + power.output;
     $('energy').classList.toggle('low', power.low);
     if (power.low && !wasLow)
@@ -392,13 +398,20 @@
           : 'Paused';
     $('detail').hidden = guide;
     $('manual').hidden = !guide;
+    const loss = game.minePending
+      ? 'Marked mine delivery fell short. ' +
+        game.forwardMine.delivered.toLocaleString('en-US') +
+        ' of ' +
+        game.forwardMine.quota.toLocaleString('en-US') +
+        ' copper arrived.'
+      : 'The convoy left before the copper quota was met.';
     const report =
       (won
         ? game.skirmish
           ? 'The enemy headquarters fell.'
           : mission.victory
         : game.base() && mission.deadline
-          ? 'The convoy left before the copper quota was met.'
+          ? loss
           : 'Your headquarters fell.') +
       '\n' +
       timeString(game.time) +
