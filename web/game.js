@@ -7,6 +7,7 @@
     map = $('map'),
     modal = $('modal');
   const view = new Art.Battlefield(field, map);
+  const mouseHover = matchMedia('(hover: hover) and (pointer: fine)');
   const workshop = $('workshop');
   const touchUI = () => document.body.classList.contains('touch-ui');
   const panelOpen = () => workshop.getAttribute('aria-expanded') === 'true';
@@ -792,10 +793,11 @@
       return true;
     },
     clear() {
-      view.mouse = view.drag = null;
+      view.mouse = view.drag = view.edge = null;
     },
   });
   document.addEventListener('pointerdown', (e) => {
+    view.edge = null;
     if (e.pointerType === 'touch') $('tooltip').hidden = true;
   });
   field.onpointerdown = (e) => {
@@ -821,6 +823,10 @@
   field.onpointermove = (e) => {
     if (e.pointerType === 'touch') return gestures.move(e.pointerId, local(e));
     const p = (view.mouse = local(e));
+    const mouse = e.pointerType === 'mouse' || !e.pointerType;
+    if (mouse && mouseHover.matches && !e.buttons && !down && !panelOpen()) {
+      view.trackEdge(p, performance.now());
+    } else view.edge = null;
     if (down?.pan) {
       view.focus(down.x + (down.p.x - p.x) / view.scale, down.y + (down.p.y - p.y) / view.scale);
       return;
@@ -834,6 +840,7 @@
       placing || attackMove ? 'crosshair' : hover ? 'pointer' : vehicles().length ? 'crosshair' : 'default';
   };
   field.onpointerleave = () => {
+    view.edge = null;
     if (!down) view.mouse = null;
   };
   field.ondblclick = (event) => {
@@ -860,6 +867,7 @@
     (e) => {
       e.preventDefault();
       if (modal.open) return;
+      view.edge = null;
       if (e.ctrlKey || e.metaKey) view.magnify(Math.exp(-e.deltaY * 0.009), local(e));
       else view.focus(view.x + e.deltaX / view.scale, view.y + e.deltaY / view.scale);
     },
@@ -1086,6 +1094,7 @@
   };
   document.addEventListener('keydown', (e) => {
     if (inMenu() || !$('rotate').hidden) return;
+    view.edge = null;
     if (!modal.open && /^[1-9]$/.test(e.key)) {
       e.preventDefault();
       if (e.ctrlKey || e.metaKey) {
@@ -1194,12 +1203,12 @@
     if (!modal.open && !inMenu() && game) {
       t += dt;
       if (keys.size) {
-        const pan = (570 * dt) / view.scale;
-        view.focus(
-          view.x + pan * (keys.has('arrowright') - keys.has('arrowleft')),
-          view.y + pan * (keys.has('arrowdown') - keys.has('arrowup'))
+        view.pan(
+          keys.has('arrowright') - keys.has('arrowleft'),
+          keys.has('arrowdown') - keys.has('arrowup'),
+          dt
         );
-      }
+      } else view.scrollEdge(now, dt);
       if (started) {
         accumulator += dt * speed;
         while (accumulator >= 1 / 30) {

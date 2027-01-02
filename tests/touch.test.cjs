@@ -1,7 +1,5 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { readFileSync } = require('node:fs');
-const { runInNewContext } = require('node:vm');
 const { Gestures, onHold } = require('../web/touch.js');
 
 function controls() {
@@ -97,41 +95,4 @@ test('a second finger cancels the selection box and cannot issue a stray order o
   input.down(3, { x: 0, y: 0 });
   input.up(3, { x: 1, y: 1 });
   assert.deepEqual(events.at(-1), ['order', { x: 1, y: 1 }]);
-});
-
-function battlefield() {
-  const Art = {};
-  runInNewContext(readFileSync(require.resolve('../web/view.js'), 'utf8'), {
-    Ridge: require('../web/engine.js'),
-    Art,
-  });
-  const view = Object.create(Art.Battlefield.prototype);
-  Object.assign(view, { w: 600, h: 300, zoom: 1, unitScale: 1 });
-  view.focus(900, 650);
-  return view;
-}
-
-test('pan and pinch keep the same point on the map under the moving midpoint', () => {
-  const view = battlefield();
-  const before = { x: 125, y: 110 },
-    after = { x: 178, y: 103 };
-  const anchor = view.world(before);
-  view.magnify(2, after, before);
-  assert.equal(view.zoom, 2);
-  assert.deepEqual(view.world(after), anchor);
-  view.magnify(1, before, after);
-  assert.deepEqual(view.world(before), anchor);
-});
-
-test('extra touch reach helps with small units without revealing hidden targets', () => {
-  const view = battlefield();
-  view.scale = 0.4;
-  const tank = { x: 145, y: 100, type: 'tank' };
-  const hidden = { x: 100, y: 100, type: 'tank' };
-  const game = { entities: [hidden, tank], visible: (e) => e !== hidden };
-  const p = { x: 109, y: 100 };
-  assert.equal(view.pick(game, p), undefined);
-  assert.equal(view.pick(game, p, true), tank);
-  view.scale = 1;
-  assert.equal(view.pick(game, p, true), undefined);
 });

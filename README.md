@@ -153,6 +153,8 @@ The **Air** tab contains the helipad, aircraft and radar. Gunships fly over obst
 
 Use a mouse or trackpad and keyboard on desktop. See [Phones and tablets](#phones-and-tablets) for touch controls.
 
+To scroll the map, hover just inside a battlefield edge for a moment. Move closer to scroll faster or use a corner to move diagonally. The right edge is just left of the production sidebar. Moving onto the sidebar stops scrolling.
+
 | Action | Controls |
 | --- | --- |
 | Select | Click a friendly unit or drag a box. Shift-click to change the group. Double-click to select that type on screen. |
@@ -169,7 +171,7 @@ Use a mouse or trackpad and keyboard on desktop. See [Phones and tablets](#phone
 | Airstrike | B, then click the target area. First available after 60 seconds, with a 90-second recharge. |
 | EMP | V, then click the target area. Requires powered radar. First available after 45 seconds, with a 75-second recharge. |
 | Change game speed | Click the multiplier at the upper right of the battlefield to cycle through 1×, 1.5×, 2× and 0.75×. |
-| Move the camera | Scroll, use the arrow keys, drag the minimap or hold Alt (Option on Mac) while dragging |
+| Move the camera | Hover at an edge, scroll, use the arrow keys, drag the minimap, drag with the middle mouse button or hold Alt (Option on Mac) while dragging. |
 | Zoom | Pinch, + or − |
 | Cycle through Units, Build, Air and Navy | Tab |
 | Choose a production card | Q, W, E, R, T, Y, plus U, I, O for the last Navy row. Hold Shift to queue up to five units. |

@@ -18,6 +18,10 @@
     sonar: 77,
   };
   const TAU = Math.PI * 2;
+  const edgeWidth = 24; // CSS pixels inside the battlefield
+  const edgeDelay = 150; // ms before a hover starts moving the camera
+  const edgeSpeed = (pos, size) =>
+    pos < edgeWidth ? pos / edgeWidth - 1 : Math.max(0, 1 - (size - pos) / edgeWidth);
   const contains = (p, v) =>
     stats[v.type].w
       ? Math.abs(p.x - v.x) < stats[v.type].w * 0.52 &&
@@ -44,6 +48,7 @@
       this.scars = [];
       this.drag = null;
       this.mouse = null;
+      this.edge = null;
       if (this.map !== map) {
         this.map = map;
         this.shade = canvas(W / 4, H / 4);
@@ -87,6 +92,27 @@
       this.y = clamp(y, hh, H - hh);
       this.left = this.x - hw;
       this.top = this.y - hh;
+    }
+    pan(dx, dy, dt) {
+      const step = (570 * dt) / this.scale;
+      this.focus(this.x + dx * step, this.y + dy * step);
+    }
+    trackEdge(p, now) {
+      const x = edgeSpeed(p.x, this.w);
+      const y = edgeSpeed(p.y, this.h);
+      if (!x && !y) {
+        this.edge = null;
+        return;
+      }
+      // Sliding along the edge or into its corner keeps the original hover time.
+      const sameEdge = this.edge && (x * this.edge.x > 0 || y * this.edge.y > 0);
+      const length = Math.max(1, Math.hypot(x, y));
+      this.edge = { x: x / length, y: y / length, ready: sameEdge ? this.edge.ready : now + edgeDelay };
+    }
+    scrollEdge(now, dt) {
+      if (!this.edge || now <= this.edge.ready) return;
+      const { x, y, ready } = this.edge;
+      this.pan(x, y, Math.min(dt, (now - ready) / 1000));
     }
     home() {
       this.zoom = 1;
