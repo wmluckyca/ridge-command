@@ -60,12 +60,13 @@ test('the Storm Crown wall forces a detour but both relay gates are open', () =>
   }
 });
 
-test('ground forces on every map can reach every mine and relay from either base', () => {
+test('ground forces can reach all mines and relays on their mainland', () => {
   for (const [index, mission] of missions.entries()) {
     const w = new World(index);
     for (const team of [0, 1]) {
       const start = w.owned(team, 'tank')[0];
-      for (const site of [...w.map.ore, ...w.relays]) {
+      const sites = w.map.naval ? w.map.ore.slice(team * 2, team * 2 + 2) : [...w.map.ore, ...w.relays];
+      for (const site of sites) {
         const label = mission.name + ' at ' + site.x + ', ' + site.y;
         assert.equal(w.blocked[cell(site.x, site.y)], 0, label);
         assert.ok(distance(w.route(start, site).at(-1), site) < 16, label);

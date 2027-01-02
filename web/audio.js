@@ -2,15 +2,16 @@
   'use strict';
   const native = window.webkit?.messageHandlers?.gameAudio;
   const players = new Map();
-  const last = { shot: -Infinity, boom: -Infinity };
+  const spacing = { shot: 85, boom: 200, salvo: 165, torpedo: 185, launch: 500, sonar: 1500 };
+  const last = new Map();
   let muted = false;
 
   async function play(name) {
     if (muted) return false;
-    if (name === 'shot' || name === 'boom') {
+    if (spacing[name]) {
       const now = performance.now();
-      if (now - last[name] < (name === 'shot' ? 85 : 200)) return false;
-      last[name] = now;
+      if (now - (last.get(name) ?? -Infinity) < spacing[name]) return false;
+      last.set(name, now);
     }
     if (native) {
       try {
@@ -25,7 +26,7 @@
       const pool = players.get(name) || [];
       let player = pool.find((p) => p.paused || p.ended);
       if (!player) {
-        const limit = name === 'shot' || name === 'boom' ? 4 : 1;
+        const limit = ['shot', 'boom', 'salvo', 'torpedo'].includes(name) ? 4 : 1;
         player = pool.length < limit ? new Audio('audio/' + name + '.wav') : pool.shift();
         pool.push(player);
         players.set(name, pool);

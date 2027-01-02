@@ -63,7 +63,19 @@ test('browser playback handles the first shot and limits simultaneous gunfire', 
 });
 
 test('bundled effects have audible PCM samples and the sound check has two distinct pulses', () => {
-  for (const name of ['click', 'test', 'deploy', 'shot', 'boom', 'ready', 'alert']) {
+  for (const name of [
+    'click',
+    'test',
+    'deploy',
+    'shot',
+    'boom',
+    'ready',
+    'alert',
+    'sonar',
+    'torpedo',
+    'launch',
+    'salvo',
+  ]) {
     const wav = fs.readFileSync(path.join(__dirname, '../web/audio', name + '.wav'));
     assert.equal(wav.toString('ascii', 8, 12), 'WAVE');
     assert.equal(wav.readUInt16LE(22), 1);
@@ -78,4 +90,23 @@ test('bundled effects have audible PCM samples and the sound check has two disti
       assert.ok(rms(samples.slice(rate * 0.65)) > 0.08);
     }
   }
+});
+
+test('naval effects play through both audio paths and simultaneous contacts share a single ping', async () => {
+  const names = ['salvo', 'torpedo', 'launch', 'sonar'];
+  const actions = [];
+  const mac = load(async (name) => {
+    actions.push(name);
+    return true;
+  });
+  const browser = load();
+  for (const name of [...names, 'sonar']) {
+    await mac.effects.play(name);
+    await browser.effects.play(name);
+  }
+  assert.deepEqual(actions, names);
+  assert.deepEqual(
+    browser.played.map((player) => player.src),
+    names.map((name) => 'audio/' + name + '.wav')
+  );
 });

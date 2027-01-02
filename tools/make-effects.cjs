@@ -78,3 +78,32 @@ render(
   (t, mid, low) =>
     envelope(t, 0.95, 3.8) * 0.3 * tanh(3 * mid * exp(-8 * t) + 7 * low + tone(108 * t - 40 * t * t))
 );
+
+// Harbor horn and water wash, a sonar return, deck guns and torpedo cavitation.
+render(
+  'launch',
+  0.86,
+  (t, mid, low) =>
+    envelope(t, 0.62, 1.7) *
+      Math.min(1, t * 15) *
+      (0.17 * tone(174 * t) + 0.1 * tone(351 * t) + 0.05 * tone(519 * t)) +
+    envelope(t, 0.86, 2) * (0.18 * mid + 0.38 * low)
+);
+const echo = (t) => envelope(t, 0.57, 6.4) * (0.23 * tone(1080 * t + 18 * t * t) + 0.05 * tone(2160 * t));
+render('sonar', 0.95, (t) => echo(t) + 0.32 * echo(t - 0.28) + 0.12 * echo(t - 0.38));
+render(
+  'salvo',
+  0.79,
+  (t, mid, low) =>
+    envelope(t, 0.79, 4.3) *
+    0.34 *
+    tanh(
+      6 * mid * exp(-19 * t) + 5 * low + 1.4 * tone(69 * t - 21 * t * t) + 0.7 * tone(123 * t - 36 * t * t)
+    )
+);
+render(
+  'torpedo',
+  0.52,
+  (t, mid, low) =>
+    envelope(t, 0.52, 3) * (0.14 * tone(410 * t - 307 * t * t) + 0.4 * low + 0.14 * mid * (1 + tone(37 * t)))
+);

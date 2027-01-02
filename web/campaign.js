@@ -886,7 +886,12 @@
       rocks: id === 0 ? rocks : terrain(m.stone),
     };
   }
+  const navy = typeof module !== 'undefined' ? require('./navy.js') : root.Navy;
   const maps = missions.map((m, id) => makeMap(m, id));
+  for (const m of navy.missions) {
+    maps.push(navy.makeMap(m, missions.length));
+    missions.push(m);
+  }
   // Old checkpoints contain positions and in-flight paths on the original terrain.
   function originalBattlefield(id) {
     const previous = {

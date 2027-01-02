@@ -2,37 +2,91 @@
 
 *Mine the copper. Hold the bridges. Break the Pact.*
 
-Ridge Command is a single-player real-time strategy game you can play offline in a desktop browser. Lead the blue outpost against the Ember Pact in the 12-mission **Copper Ridge** campaign, or set up a custom skirmish against the computer.
+Ridge Command is a single-player real-time strategy game you can play offline in a desktop browser. Command tanks, aircraft and ships against the Ember Pact in the **18-mission Copper Ridge campaign**, or set up a custom skirmish against the computer.
+
+[![Chapter III gameplay. Destroyers defend a buoy, a landing craft delivers tanks to an island, and warships escort three freighters.](docs/media/chapter-iii.gif)](docs/media/ridge-command-naval-campaign.mp4?raw=1)
+
+**[Chapter III gameplay demo with sound](docs/media/ridge-command-naval-campaign.mp4?raw=1)** · All six naval missions in 30 seconds · 720p MP4
+
+[Play offline](#play-in-a-desktop-browser) · [Naval missions](#naval-missions-in-chapter-iii) · [Carrier controls](#fly-from-a-carrier) · [First 12 missions](#chapters-i-and-ii) · [Controls](#controls)
 
 ## Play in a desktop browser
 
 1. On GitHub, choose **Code → Download ZIP** and extract the whole archive, or clone the repository.
 2. Open the project folder and double-click **`index.html`**. Keep the `web/` folder next to it.
-3. Choose **Campaign → 01 Ridgeline → Start Mission** to play your first battle.
+3. Open **Campaign**. Start with **01 Ridgeline** to learn the basics or choose **13–18 → 13 Coastal Patrol** to command a fleet. Click **Start Mission**.
 
-The browser version includes all 12 missions, skirmishes and sound effects. **No installation, build or web server is required.** You only need `Mac/` and `build.command` to build the [optional Mac app](#optional-mac-app).
+The browser version includes all 18 missions, skirmishes and sound effects. **No installation, build or web server is required.** You only need `Mac/` and `build.command` to build the [optional Mac app](#optional-mac-app).
 
-| Platform | Browsers to try |
-| --- | --- |
-| Windows | Edge or Chrome |
-| macOS | Safari or Chrome |
-| Linux | Firefox or Chrome |
+| Platform | Browsers to try | Playtest status |
+| --- | --- | --- |
+| Windows | Edge or Chrome | Confirmed playable |
+| macOS | Safari or Chrome | Tested in WebKit |
+| Linux | Firefox or Chrome | Untested |
 
-The browser game has been tested in WebKit on macOS. Windows and Linux still need direct testing.
+All 18 battlefields are available immediately. Choose **01–06**, **07–12** or **13–18** above the mission list. The briefing shows your starting forces and known enemy positions. Your first order or purchase starts the clock.
 
-![The Copper Ridge campaign in Ridge Command](Ridge%20Command.jpg)
+<details>
+<summary>See the mission selection screen</summary>
 
-## Start a battle
+![Chapter III selected with the Island Assault map, briefing, faction selector and difficulty settings.](Ridge%20Command.jpg)
 
-Choose **01–06** or **07–12** above the mission list, pick a map and select a difficulty. The briefing shows the terrain, your starting forces and known enemy positions. Click **Start Mission** for the campaign or **Start Skirmish** for a custom battle. Your first order or purchase starts the clock. All twelve battlefields are available immediately.
-
-If you finished the first six missions, start Chapter II at **07 Pine Landing**. The convoy starts in a valid position. Press **D** or click **Deploy HQ**, open **Build**, and place a generator. Once it finishes, place a refinery close to the copper and then a factory. The escort buys you time to train more units. You can also drive to a different location before deploying. A green outline means the HQ fits.
+</details>
 
 Click **Test sound** in the top right of mission selection to hear two radar pings. In battle, **M** toggles sound effects. Turning sound back on plays the same two pings. You’ll also hear deployment, commands, unit production and combat. There is no background music.
 
 **Campaign** records your best clear on each map. Choose **Next mission** after a win to move on. **Skirmish** lets you fight for the enemy HQ on any map. In both modes, losing your own HQ ends the battle.
 
-The Pact sends larger opening forces and gives you less time to regroup as the campaign progresses. On Regular, the first mission opens with three attackers and 53 seconds between waves. The finale opens with five attackers and 21 seconds between waves. Pine Landing gives you 72 seconds to establish your base before the first column sets out.
+Cadet gives you 500 extra copper, more time between attacks and less incoming damage. Veteran sends stronger attacks more often. With **Fog of war** enabled, you need a spotter to see enemy troops. Scouts see farther than other units.
+
+## Naval missions in Chapter III
+
+Missions **13–18** take the campaign offshore. On Regular, the first enemy fleet sails after 27 seconds in Coastal Patrol and just 18 seconds in Final Armada. The interval between attacks drops from 34 to 23 seconds. All six maps also support skirmishes.
+
+| 13 · Coastal Patrol | 14 · Iron Harbor |
+| --- | --- |
+| ![Blue destroyers holding a gold buoy as enemy ships approach from the east.](docs/media/13-coastal-patrol.jpg) | ![A bomber striking an enemy shipyard on the eastern shore.](docs/media/14-iron-harbor.jpg) |
+| **Secure all three buoys.** Keep a ship inside each ring for six uncontested seconds. Send damaged ships back to your yard between fights. | **Destroy both shipyards.** Use destroyers to screen your cruisers. The cruisers can fire from beyond the coastal guns’ range. |
+
+| 15 · Silent Depths | 16 · Island Assault |
+| --- | --- |
+| ![Two destroyers engaging a submarine among ice floes.](docs/media/15-silent-depths.jpg) | ![Tanks and infantry coming ashore below the island relay while ships cover the beach.](docs/media/16-island-assault.jpg) |
+| **Sink three submarines.** Sweep the gold search rings with destroyers. A submarine gives away its position for four seconds when it fires. | **Capture the island relay.** Clear the beach, then press **L**, choose **Load nearby** and click the relay. Hold it with ground troops for eight seconds. |
+
+| 17 · Blockade | 18 · Final Armada |
+| --- | --- |
+| ![Three northbound freighters and their escorts under attack in the shipping channel.](docs/media/17-blockade.jpg) | ![Gunships flying between the blue carrier and the marked enemy flagship.](docs/media/18-final-armada.jpg) |
+| **Get two freighters through the north exit.** All three sail automatically after 30 seconds. Send destroyers ahead to find the ambush. | **Bring down the HQ shield.** Sink the marked carrier and take the island relay with ground troops. Then bombard the enemy HQ from the coast. |
+
+### Command a fleet
+
+Press **N** to select your combat ships and aircraft. Aircraft returning to a carrier keep their landing orders. Press **A**, then click a destination to fight along the way. **F** selects ground combat units on naval maps.
+
+![Island Assault in progress. The Navy tab shows ship and defense costs while tanks move inland from the beach.](docs/media/navy-controls.jpg)
+
+- **Build and repair.** Place a shipyard on the shoreline from the **Navy** tab. It trains ships and spends 5 copper to restore up to 25 HP at a time to a nearby friendly ship.
+- **Protect the fleet.** Patrol boats scout ahead. Destroyers detect submarines and shoot down aircraft. Keep one near your carrier.
+- **Choose your passengers.** Select up to four nearby ground combat units and click a landing craft. Click land with the loaded craft selected to send the troops ashore.
+- **Guard the coast.** Coastal batteries fire on ships. Sonar stations reveal submarines, which stay hidden even with fog off. Low power shuts down batteries, sonar stations and ship repairs.
+
+### Fly from a carrier
+
+Try **18 Final Armada** and press **C** to focus on your carrier. It starts with two gunships and has room for six aircraft. The deck shows the aircraft aboard. Each aircraft in flight keeps its slot.
+
+![Five aircraft on the carrier deck and one interceptor in flight. The six slots show which aircraft are ready and which one is flying.](docs/media/carrier-controls.jpg)
+
+1. **Dock** by selecting the blue interceptor near your base and clicking the carrier. Aircraft can land while the ship is moving.
+2. **Launch** sends every ready aircraft and selects them for your next order. Click an enemy or a destination. Click a single slot to launch one aircraft or select it in flight.
+3. **Recall** brings the wing home. Aircraft rearm in three seconds and recover 18 HP per second while aboard. They keep their rank.
+4. **Auto** launches one aircraft every 14 seconds while suitable targets are within 590 map pixels. Docking, launching manually or recalling pauses automatic launches. Switch Auto back on or order the carrier to attack an enemy to resume.
+
+Train replacements at a helipad under **Air**. If the ship sinks, you lose the aircraft aboard. Those in flight can dock on another carrier.
+
+## Chapters I and II
+
+The first 12 missions focus on ground and air combat. On Regular, Ridgeline opens with three attackers and 53 seconds between waves. Storm Crown opens with five attackers and 21 seconds between waves.
+
+### Chapter I · Missions 01–06
 
 | Mission | Your orders |
 | --- | --- |
@@ -42,6 +96,13 @@ The Pact sends larger opening forces and gives you less time to regroup as the c
 | 04 Twin Signals | Take the southern relay, then skirt the marsh to reach the northern one. Hold each ring for eight uncontested seconds with ground troops. |
 | 05 Cinder Basin | Send armor between the lava pools or flank them to destroy both western factories. |
 | 06 Ember Delta | Use the three bridges to reach both generators. Destroy them to drop the HQ shield, then destroy the HQ. |
+
+### Chapter II · Missions 07–12
+
+In **Pine Landing**, press **D** or click **Deploy HQ** at the starting position. You can also move the truck before deploying. A green outline means the HQ fits. Open **Build** and place a generator, then a refinery near copper and a factory.
+
+| Mission | Your orders |
+| --- | --- |
 | 07 Pine Landing | Deploy your mobile HQ, build a base and follow the coast east to destroy the enemy HQ. |
 | 08 Red Quarry | Send ground forces around the flooded pit and gunships over it. Destroy both enemy refineries. |
 | 09 Breakwater | Secure all three causeways across the harbor. Leave a reserve on the north shore to guard your HQ. |
@@ -53,13 +114,11 @@ The Pact sends larger opening forces and gives you less time to regroup as the c
 
 **Storm Crown airstrikes.** Keep one or two ground units inside each ring and cover them from outside. Three or more capturing units can draw one airstrike per relay. The red circle on the battlefield and minimap gives you five seconds to move clear. Disabling the enemy helipad with an EMP or cutting its power prevents new launches.
 
-Cadet gives you 500 extra copper, more time between attacks and less incoming damage. Veteran sends stronger attacks more often. With **Fog of war** enabled, enemy troops are visible only within sight of your forces. Scouts see farther than other units. The mission briefing marks known bases.
-
 ## Factions and skirmishes
 
-Choose your faction in Chapter II or in any skirmish. The **Ridge Guard** cuts tank and artillery training time by 20%. The **Frontier Corps** delivers 175 copper per trip. **Sky Patrol** starts with an extra interceptor and cuts aircraft training time by 20%.
+Choose your faction in Chapters II and III or in any skirmish. The **Ridge Guard** cuts tank and artillery training time by 20%. The **Frontier Corps** delivers 175 copper per trip. **Sky Patrol** starts with an extra interceptor and cuts aircraft training time by 20%.
 
-In skirmishes, choose an established outpost or a mobile HQ. Choose the map’s starting funds or give both sides 3,000 or 5,000 copper before difficulty bonuses. A **Balanced** opponent follows the map’s attack plan. A **Raider** strikes earlier and targets harvesters. **Siege** sends larger waves of armor and artillery with longer breaks between attacks.
+In skirmishes, choose an established outpost or a mobile HQ. Choose the map’s starting funds or give both sides 3,000 or 5,000 copper before difficulty bonuses. A **Balanced** opponent follows the map’s attack plan. A **Raider** strikes earlier and targets harvesters. **Siege** sends larger waves of armor and artillery with longer breaks between attacks. On coastal maps, Raiders send fast boats and submarines while Siege favors cruisers and destroyers.
 
 ## Economy and combat
 
@@ -79,7 +138,9 @@ The **Air** tab contains the helipad, aircraft and radar. Gunships fly over obst
 | Deploy mobile HQ | D or Deploy HQ |
 | Move or focus fire | Click terrain or an enemy. Secondary click also works on the minimap. |
 | Fight along a route | A, then click the destination |
-| Select combat units / return to base | F / Space |
+| Select army / return to base | F / Space. On naval maps, F selects ground combat units. |
+| Select combat ships and aircraft / cycle through landing craft | N / L on naval maps |
+| Select a carrier | C cycles through carriers or returns to the selected aircraft's ship |
 | Assign a control group | Ctrl or Command and a number from 1 to 9 |
 | Recall a group | Press its number. Press again to center the camera. |
 | Stop selected units | S |
@@ -89,8 +150,8 @@ The **Air** tab contains the helipad, aircraft and radar. Gunships fly over obst
 | Change game speed | Click the multiplier at the upper right of the battlefield to cycle through 1×, 1.5×, 2× and 0.75×. |
 | Move the camera | Scroll, use the arrow keys, drag the minimap or hold Alt (Option on Mac) while dragging |
 | Zoom | Pinch, + or − |
-| Cycle through Units, Build and Air | Tab |
-| Choose a production card | Q, W, E, R, T, Y. Hold Shift to queue up to five units. |
+| Cycle through Units, Build, Air and Navy | Tab |
+| Choose a production card | Q, W, E, R, T, Y, plus U, I, O for the last Navy row. Hold Shift to queue up to five units. |
 | Manage production | Click an order to cancel and refund it. Secondary-click to pause or resume it. |
 | Place a building | Click a green preview. Esc cancels placement. |
 | Field manual / sound effects | ? / M |

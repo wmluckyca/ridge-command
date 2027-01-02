@@ -652,6 +652,7 @@
   }
   function sprite(c, e, shadow = true, time = 0) {
     const { type, team, angle, aim } = e;
+    if (Navy.stats[type]) return Art.navalSprite(c, e, shadow, time);
     if (Ridge.stats[type].air) return aircraft(c, e, shadow, time);
     if (Ridge.stats[type].infantry) return squad(c, e);
     if (Ridge.stats[type].w) drawStructure(c, type, team);
@@ -671,14 +672,14 @@
       c.restore();
     }
   }
-  function portrait(c, type, team = 0) {
+  function portrait(c, type, team = 0, hangar) {
     const { width: w, height: h } = c.canvas;
     c.clearRect(0, 0, w, h);
     const building = !!Ridge.stats[type].w;
     const width = Ridge.stats[type].infantry
       ? 65
       : building
-        ? ['tower', 'power', 'depot', 'barracks'].includes(type)
+        ? ['tower', 'power', 'depot', 'barracks', 'battery', 'sonar'].includes(type)
           ? 134
           : 199
         : type === 'scout'
@@ -689,16 +690,19 @@
     const height = Ridge.stats[type].infantry
       ? 48
       : building
-        ? ['tower', 'power', 'depot', 'barracks'].includes(type)
+        ? ['tower', 'power', 'depot', 'barracks', 'battery', 'sonar'].includes(type)
           ? 126
           : 185
         : 65;
-    const scale = Math.min(w / width, h / height);
+    const scale = Ridge.stats[type].ship
+      ? Math.min(w / 3.27, h / 2.2) / Ridge.stats[type].r
+      : Math.min(w / width, h / height);
     c.save();
     c.translate(w * 0.49, h * 0.5);
     c.scale(scale, scale);
-    c.translate(building ? 0 : type === 'miner' ? 0 : -6, building ? (type === 'hq' ? 30 : 20) : 7);
-    sprite(c, { type, team, angle: -0.47, aim: -0.32, load: 140 });
+    if (!Ridge.stats[type].ship)
+      c.translate(building ? 0 : type === 'miner' ? 0 : -6, building ? (type === 'hq' ? 30 : 20) : 7);
+    sprite(c, { type, team, angle: -0.47, aim: -0.32, load: 140, hangar });
     c.restore();
   }
   Object.assign(Art, { sprite, portrait, emblem, teams });

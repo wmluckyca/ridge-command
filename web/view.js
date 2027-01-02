@@ -13,6 +13,9 @@
     power: 58,
     radar: 101,
     pad: 63,
+    shipyard: 84,
+    battery: 58,
+    sonar: 77,
   };
   const TAU = Math.PI * 2;
   const contains = (p, v) =>
@@ -117,12 +120,15 @@
       this.fx.push({ kind: 'mark', x: p.x, y: p.y, tint, t: 0, life: 0.72 });
     }
     effect(e) {
-      if (e.kind === 'boom') {
+      if (e.kind === 'boom' && !(this.map.naval && this.map.water(e.x, e.y))) {
         this.scars.push(e);
         if (this.scars.length > 45) this.scars.shift();
       }
       if (!this.visible(e, 350)) return;
-      const life = { income: 1.55, ready: 1.55, boom: 1.1, shot: 0.22, emp: 1.4 }[e.kind];
+      if (e.kind === 'contact') this.pulse(e, '#a7ffff');
+      const life = { income: 1.55, ready: 1.55, boom: 1.1, shot: e.type === 'sub' ? 0.43 : 0.22, emp: 1.4 }[
+        e.kind
+      ];
       if (life && (!['income', 'ready'].includes(e.kind) || !e.team)) this.fx.push({ ...e, t: 0, life });
     }
     minimap(game, selected) {
@@ -131,6 +137,7 @@
       c.drawImage(this.miniBase, 0, 0);
       c.save();
       c.scale(this.mini.width / W, this.mini.height / H);
+      if (game.goal === 'escort') line('#ffe290', 15, 864, 112, 1184, 112);
       for (const o of this.map.ore) {
         poly('#ffc23e', o.x, o.y - 26, o.x + 25, o.y, o.x, o.y + 26, o.x - 25, o.y);
       }
@@ -146,6 +153,9 @@
           if (v.type === 'hq') {
             line('white', 8, v.x - 22, v.y + 9, v.x, v.y - 11, v.x + 22, v.y + 9);
           }
+        } else if (s.ship) {
+          oval('#101c21', v.x, v.y, 30, 20);
+          oval(selected.includes(v) ? '#bbfaff' : col, v.x, v.y, 24, 14);
         } else if (s.air) {
           poly('#111b23', v.x + 36, v.y, v.x - 24, v.y - 25, v.x - 24, v.y + 25);
           poly(col, v.x + 28, v.y, v.x - 18, v.y - 16, v.x - 18, v.y + 16);
@@ -240,8 +250,9 @@
       c.fillRect(0, 0, W, H);
       c.globalCompositeOperation = 'destination-out';
       for (const v of game.entities) {
-        if (v.team || v.build) continue;
-        const r = game.sight(v);
+        const contact = v.team && v.type === 'sub' && game.visible(v);
+        if ((v.team && !contact) || v.build) continue;
+        const r = contact ? 50 : game.sight(v);
         const edge = c.createRadialGradient(v.x, v.y, r * 0.76, v.x, v.y, r + 30);
         edge.addColorStop(0, '#000');
         edge.addColorStop(1, '#0000');
@@ -264,7 +275,7 @@
       c.strokeStyle = '#ff392e';
       c.stroke();
       c.beginPath();
-      c.arc(0, 0, STRIKE_RADIUS, -Math.PI / 2, -Math.PI / 2 + TAU * remaining / flight.impact);
+      c.arc(0, 0, STRIKE_RADIUS, -Math.PI / 2, -Math.PI / 2 + (TAU * remaining) / flight.impact);
       c.lineWidth = mini ? 6 : 2;
       c.strokeStyle = '#fff1d4';
       c.stroke();
@@ -324,8 +335,8 @@
     }
     weather(t) {
       const { biome } = this.map;
-      const snow = biome === 'snow' || biome === 'airfield';
-      const storm = biome === 'citadel',
+      const snow = biome === 'snow' || biome === 'airfield' || biome === 'packice';
+      const storm = biome === 'citadel' || biome === 'bastion',
         dust = biome === 'highway';
       if (!snow && !storm && !dust && biome !== 'ash') return;
       const { box } = pencil(this.c);
@@ -399,7 +410,38 @@
         c.fillText('Marked mine', x, y - 87);
         c.restore();
       }
+      if (game.goal === 'escort') {
+        c.save();
+        c.setLineDash([15, 16]);
+        for (const x of [915, 1024, 1133]) {
+          line('#b6fbff66', 2, x, 1180, x, 112);
+        }
+        c.setLineDash([]);
+        line('#ffcd64', 4, 858, 112, 1190, 112);
+        c.fillStyle = '#fff4c2';
+        c.textAlign = 'center';
+        c.font = 'bold 18px -apple-system,sans-serif';
+        c.fillText('Convoy exit', 1024, 88);
+        for (const x of [910, 1138]) line('#ffe390', 4, x - 10, 89, x, 78, x + 10, 89);
+        c.restore();
+      }
+      if (game.goal === 'hunt') {
+        c.save();
+        c.lineWidth = 2;
+        c.strokeStyle = '#ffd67dbb';
+        c.setLineDash([9, 6]);
+        for (const p of game.targets.filter((v) => !v.type)) {
+          c.beginPath();
+          c.arc(p.x, p.y, 115, 0, TAU);
+          c.stroke();
+          oval('#ffdc7020', p.x, p.y, 115, 115);
+          line('#ffe79a', 2, p.x, p.y, p.x + 115 * Math.cos(t), p.y + 115 * Math.sin(t));
+        }
+        c.restore();
+      }
       for (const p of game.relays) {
+        const buoy = game.goal === 'patrol',
+          seconds = buoy ? 6 : 8;
         const color = p.secured ? '#58caff' : p.contested ? '#ff7357' : '#ffcd5c';
         c.save();
         c.translate(p.x, p.y);
@@ -411,19 +453,28 @@
         c.stroke();
         c.lineWidth = 7;
         c.beginPath();
-        c.arc(0, 0, 92, -Math.PI / 2, Math.PI * (p.elapsed / 4 - 0.5));
+        c.arc(0, 0, 92, -Math.PI / 2, TAU * (p.elapsed / seconds - 0.25));
         c.stroke();
         oval('#1d2225c9', 4, 3, 24, 12);
-        box('#262c31', -15, -10, 30, 15);
-        line('#d7dbcd', 5, -10, 0, 0, -38, 10, 0);
-        line('#b4bdb9', 3, -8, -12, 7, -25, -7, -25, 8, -12);
-        box(color, -5, -42, 10, 9);
+        if (buoy) {
+          oval('#0d202a', 0, 0, 19, 11);
+          oval(color, 0, -3, 16, 9);
+          line('#182433', 12, 0, -6, 0, -28);
+          line(color, 7, 0, -6, 0, -28);
+          oval('#ffffcc', 0, -30, 6, 5);
+          oval(color + '42', 0, -30, 11 + Math.sin(t * 5) * 3, 10);
+        } else {
+          box('#262c31', -15, -10, 30, 15);
+          line('#d7dbcd', 5, -10, 0, 0, -38, 10, 0);
+          line('#b4bdb9', 3, -8, -12, 7, -25, -7, -25, 8, -12);
+          box(color, -5, -42, 10, 9);
+        }
         box('#0a151de6', -47, 35, 94, 25);
         c.fillStyle = color;
         c.font = 'bold 13px -apple-system, sans-serif';
         c.textAlign = 'center';
         c.fillText(
-          p.secured ? 'Secured' : p.contested ? 'Contested' : 'Hold ' + Math.ceil(8 - p.elapsed) + 's',
+          p.secured ? 'Secured' : p.contested ? 'Contested' : 'Hold ' + Math.ceil(seconds - p.elapsed) + 's',
           0,
           52
         );
@@ -441,7 +492,7 @@
         }
       }
     }
-    drawEntity(v, selected, hover, t) {
+    drawEntity(v, selected, hover, t, gameTime) {
       const c = this.c,
         { box, oval, line } = pencil(c),
         s = stats[v.type];
@@ -455,15 +506,24 @@
         c.strokeStyle = tint;
         if (isBuilding) {
           c.strokeRect(-s.w / 2 - 10, -s.h / 2 - 10, s.w + 20, s.h + 20);
-          if (v.type === 'tower') {
+          if (v.type === 'tower' || v.type === 'battery' || v.type === 'sonar') {
             c.setLineDash([8, 8]);
             c.beginPath();
-            c.arc(0, 0, s.range, 0, TAU);
+            c.arc(0, 0, s.range || s.sonar, 0, TAU);
             c.stroke();
             c.setLineDash([]);
           }
         } else {
-          const r = s.r + 11;
+          const r = s.ship ? s.r * 1.62 : s.r + 11;
+          if (s.sonar && selected) {
+            c.save();
+            c.strokeStyle = '#84f4f990';
+            c.setLineDash([6, 10]);
+            c.beginPath();
+            c.arc(0, 0, s.sonar, 0, TAU);
+            c.stroke();
+            c.restore();
+          }
           oval('#2142576e', 0, 0, r + 2, r * 0.74 + 1);
           c.beginPath();
           c.ellipse(0, 0, r, r * 0.74, 0, 0, TAU);
@@ -471,7 +531,17 @@
         }
       }
       if (v.build) c.globalAlpha = 0.52;
-      sprite(c, v, true, t);
+      if (s.air && v.carrierId) {
+        const progress =
+          v.mode === 'dock' && v.goal
+            ? (distance(v, v.goal) - 12) / 85
+            : (gameTime - (v.launchedAt ?? -1)) / 0.6;
+        const scale = 0.28 + 0.72 * clamp(progress, 0, 1);
+        c.save();
+        c.scale(scale, scale);
+        sprite(c, v, true, t);
+        c.restore();
+      } else sprite(c, v, true, t);
       c.globalAlpha = 1;
       if (v.type === 'factory' && !v.build) {
         this.plume(44, -95, t);
@@ -549,7 +619,14 @@
           const r = Math.min(1, a * 1.8),
             z = Math.max(0, r - 0.25);
           const rise = e.type === 'tower' ? 31 : stats[e.type].air ? 18 : 12;
-          line('#ffb445', 3, dx * z, dy * z - rise, dx * r, dy * r - (e.airTarget ? 16 : 11));
+          line(
+            e.type === 'sub' ? '#82f6ff' : '#ffb445',
+            e.type === 'sub' ? 6 : 3,
+            dx * z,
+            dy * z - rise,
+            dx * r,
+            dy * r - (e.airTarget ? 16 : 11)
+          );
           line('#fff7c6', 1.5, dx * z, dy * z - rise, dx * r, dy * r - (e.airTarget ? 16 : 11));
           if (r > 0.8) {
             oval('#ff9221', dx, dy - 11, 14, 11);
@@ -621,7 +698,8 @@
       const things = game.entities
         .filter((e) => this.visible(e) && game.visible(e))
         .sort((a, b) => Number(!!stats[a.type].air) - Number(!!stats[b.type].air) || a.y - b.y);
-      for (const v of things) this.drawEntity(v, selected.includes(v), v === hovered && !placement, t);
+      for (const v of things)
+        this.drawEntity(v, selected.includes(v), v === hovered && !placement, t, game.time);
       for (const v of things) {
         if (v.disabledUntil > game.time) {
           c.strokeStyle = '#8af6ff';
@@ -632,14 +710,14 @@
           c.fillStyle = '#d8ffff';
           c.font = 'bold 15px Menlo,monospace';
           c.fillText('EMP ' + Math.ceil(v.disabledUntil - game.time), v.x - 22, v.y - 38);
-        } else if (v.repairing || (!v.team && low && v.type === 'tower')) {
+        } else if (v.repairing || (!v.team && low && ['tower', 'battery', 'sonar'].includes(v.type))) {
           c.font = 'bold 23px -apple-system, sans-serif';
           c.fillStyle = v.repairing ? '#93ffb0' : '#ffd05b';
           c.fillText(v.repairing ? '+' : '⚡', v.x - 7, v.y - heights[v.type] + 12);
         }
       }
       if (game.fog) this.visibility(game);
-      for (const p of game.targets) if (p.team === 1 || !p.type) this.marker(p, t);
+      for (const p of game.targets) if (p.team === 1 || !p.type || p.type === 'freighter') this.marker(p, t);
       this.effects(dt);
       if (game.flight) this.bomber(game.flight);
       this.strikeWarning(c, game.enemyFlight);
@@ -674,9 +752,9 @@
         c.strokeStyle = error ? '#ff6b48' : '#97ff92';
         box(error ? '#eb483c55' : '#79ff7b55', -s.w / 2 - 4, -s.h / 2 - 4, s.w + 8, s.h + 8);
         c.strokeRect(-s.w / 2 - 4, -s.h / 2 - 4, s.w + 8, s.h + 8);
-        if (s.range) {
+        if (s.range || s.sonar) {
           c.beginPath();
-          c.arc(0, 0, s.range, 0, TAU);
+          c.arc(0, 0, s.range || s.sonar, 0, TAU);
           c.stroke();
         }
         c.globalAlpha = 0.72;

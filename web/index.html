@@ -9,11 +9,13 @@
     />
     <title>Ridge Command</title>
     <link rel="stylesheet" href="style.css" />
+    <script defer src="navy.js"></script>
     <script defer src="campaign.js"></script>
     <script defer src="engine.js"></script>
     <script defer src="terrain.js"></script>
     <script defer src="landmarks.js"></script>
     <script defer src="sprites.js"></script>
+    <script defer src="naval-art.js"></script>
     <script defer src="view.js"></script>
     <script defer src="audio.js"></script>
     <script defer src="operations.js"></script>
@@ -57,6 +59,9 @@
       </symbol>
       <symbol id="home-icon" viewBox="0 0 24 24">
         <path d="m2 10 10-7 10 7m-17 0v10h14V10m-9 10v-6h4v6" />
+      </symbol>
+      <symbol id="ship-icon" viewBox="0 0 24 24">
+        <path d="M3 18l-2-6 11-4 11 4-2 6M6 10V5h12v5M12 2v3m0 3v10M2 20q2 2 5 0t5 0 5 0 5 0" />
       </symbol>
       <symbol id="army-icon" viewBox="0 0 24 24">
         <path d="M2 13 12 7l10 6v5L12 12 2 18zM2 7l10-6 10 6M7 19l5-3 5 3-5 3z" />
@@ -137,6 +142,7 @@
             <div class="switcher">
               <button id="chapter-one" title="Chapter I · Missions 01 to 06">01–06</button>
               <button id="chapter-two" title="Chapter II · Missions 07 to 12">07–12</button>
+              <button id="chapter-three" title="Chapter III · Naval warfare · Missions 13 to 18">13–18</button>
             </div>
           </div>
           <div id="mission-list"></div>
@@ -225,6 +231,7 @@
           <button id="repair" title="Spend 5 copper to repair 25 HP every half second" hidden>Repair</button>
           <button id="sell" hidden>Sell</button>
           <button id="rally" hidden>Rally point</button>
+          <button id="board" hidden>Load nearby</button>
           <button id="unpack" hidden>Deploy HQ <kbd>D</kbd></button>
           <button id="attack" title="Attack while moving (A)">
             <svg><use href="#target" /></svg>Attack move<kbd>A</kbd>
@@ -232,6 +239,12 @@
           <button id="stop" title="Stop (S)">
             <svg><use href="#stop-icon" /></svg>Stop<kbd>S</kbd>
           </button>
+          <div id="flight-deck" hidden>
+            <div id="berths" role="group" aria-label="Assigned aircraft"></div>
+            <button id="launch" title="Launch and select all ready aircraft">Launch</button>
+            <button id="recall" title="Return all assigned aircraft and hold them aboard">Recall</button>
+            <button id="auto-launch" title="Automatically launch one aircraft at a time against enemies within 590">Auto</button>
+          </div>
         </div>
         <div id="zoom">
           <button id="out" title="Zoom out (−)" aria-label="Zoom out">
@@ -262,6 +275,7 @@
             <button id="army" title="Select all combat vehicles">
               <svg><use href="#army-icon" /></svg>Army <kbd>F</kbd>
             </button>
+            <button id="fleet" title="Select combat ships and aircraft" hidden>Fleet <kbd>N</kbd></button>
           </div>
         </section>
         <section id="production">
@@ -283,6 +297,9 @@
             </button>
             <button id="air" title="Aircraft, helipads and radar">
               <svg><use href="#radar" /></svg>Air
+            </button>
+            <button id="navy" title="Ships and coastal defenses" hidden>
+              <svg><use href="#ship-icon" /></svg>Navy
             </button>
           </div>
           <div id="catalog"></div>
@@ -312,6 +329,14 @@
         <p>
           Build a helipad under <b>Air</b>. Scouts, rockets, interceptors and sentries hit aircraft. Radar
           unlocks EMP. Every two kills earns a stripe and 12% more damage, up to three stripes.
+        </p>
+        <p id="naval-help" hidden>
+          <b>Navy</b> builds ships and coastal defenses. Place shipyards on the shoreline.
+          Press <b>N</b> for the fleet, <b>L</b> for a landing craft. Load nearby troops, then click
+          land to disembark. Destroyers and powered sonar reveal subs.
+          <br /><br /><b>C</b> selects a carrier. To dock, select gunships or interceptors and click the ship.
+          Click a slot to launch one aircraft or <b>Launch</b> for all ready aircraft.
+          <b>Recall</b> brings them home for repairs. Switch <b>Auto</b> back on to resume automatic launches.
         </p>
         <div class="keys">
           <span>Select</span><b>Click or drag a box · Shift to add</b> <span>Move or attack</span

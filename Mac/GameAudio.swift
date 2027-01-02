@@ -5,7 +5,9 @@ import WebKit
 // and reuse them so combat does not reopen a file for every shot.
 @MainActor
 final class GameAudio: NSObject, WKScriptMessageHandlerWithReply {
-    private let effects: Set<String> = ["test", "deploy", "click", "ready", "alert", "shot", "boom"]
+    private let effects: Set<String> = [
+        "test", "deploy", "click", "ready", "alert", "shot", "boom", "salvo", "torpedo", "sonar", "launch"
+    ]
     private var players: [String: [AVAudioPlayer]] = [:]
 
     func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage,
@@ -30,7 +32,7 @@ final class GameAudio: NSObject, WKScriptMessageHandlerWithReply {
             let player: AVAudioPlayer
             if let idle = pool.first(where: { !$0.isPlaying }) {
                 player = idle
-            } else if pool.count < (name == "shot" || name == "boom" ? 4 : 1) {
+            } else if pool.count < (["shot", "boom", "torpedo", "salvo"].contains(name) ? 4 : 1) {
                 player = try AVAudioPlayer(contentsOf: url)
                 pool.append(player)
                 players[name] = pool

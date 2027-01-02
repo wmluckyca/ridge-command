@@ -12,7 +12,9 @@
   const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
   const { missions, maps, originalBattlefield } =
     typeof module !== 'undefined' ? require('./campaign.js') : root.Campaign;
+  const navy = typeof module !== 'undefined' ? require('./navy.js') : root.Navy;
   const stats = {
+    ...navy.stats,
     mobile: {
       name: 'Mobile HQ',
       hp: 1300,
@@ -227,7 +229,13 @@
     frontier: { name: 'Frontier Corps', perk: 'Harvesters deliver 175 copper instead of 140.' },
     sky: { name: 'Sky Patrol', perk: 'Start with an extra interceptor. Aircraft train 20% faster.' },
   };
-  const canHit = (v, t) => (stats[t.type].air ? ['rocket', 'scout', 'tower', 'jet'].includes(v.type) : true);
+  const canHit = (v, t) => {
+    if (v.hangar) return v.hangar.some((u) => canHit(u, t));
+    if (v.type === 'sub') return !!stats[t.type].ship || t.type === 'shipyard';
+    if (v.type === 'battery') return !!stats[t.type].ship;
+    if (t.type === 'sub') return ['destroyer', 'sub', 'battery', 'gunship', 'carrier'].includes(v.type);
+    return !stats[t.type].air || ['rocket', 'scout', 'tower', 'jet', 'destroyer'].includes(v.type);
+  };
   const rank = (v) => Math.min(3, Math.floor((v.kills || 0) / 2));
   const timeLeft = (seconds) => {
     const s = Math.max(0, Math.ceil(seconds - 1e-7));
@@ -309,7 +317,8 @@
     { name: 'Regular', delay: 1, damage: 1, bonus: 0 },
     { name: 'Veteran', delay: 0.78, damage: 1.18, bonus: 0 },
   ];
-  const producer = (type) => (stats[type].air ? 'pad' : stats[type].infantry ? 'barracks' : 'factory');
+  const producer = (type) =>
+    stats[type].ship ? 'shipyard' : stats[type].air ? 'pad' : stats[type].infantry ? 'barracks' : 'factory';
   class World {
     constructor(index = 0, level = 1, skirmish = false, fog = false, options = {}) {
       this.map = maps[index];
@@ -332,10 +341,9 @@
         const { index: deposit, quota } = this.mission.forwardMine;
         this.forwardMine = { ...this.map.ore[deposit], quota, delivered: 0 };
       }
-      this.relays =
-        this.goal === 'capture' || this.goal === 'stronghold'
-          ? this.map.sites.map((p) => ({ ...p, elapsed: 0, secured: false, contested: false }))
-          : [];
+      this.relays = ['capture', 'stronghold', 'patrol', 'landing', 'armada'].includes(this.goal)
+        ? this.map.sites.map((p) => ({ ...p, elapsed: 0, secured: false, contested: false }))
+        : [];
       this.kills = 0;
       this.losses = 0;
       this.time = 0;
@@ -357,6 +365,13 @@
       this.cycle = 0;
       this.ground = terrainGrid(this.map);
       this.blocked = this.ground.slice();
+      if (this.map.naval) {
+        this.waterGrid = Uint8Array.from(this.ground, (_, i) => {
+          const p = point(i);
+          return p.x < 29 || p.x > W - 29 || p.y < 29 || p.y > H - 29 || !this.map.water(p.x, p.y, -29);
+        });
+        this.sea = this.waterGrid.slice();
+      }
       this.revision = 0;
       for (const pos of this.map.spawns) {
         if (this.convoy && !pos.team && stats[pos.type].w && pos.type !== 'hq') continue;
@@ -377,6 +392,7 @@
         this.spawn('jet', 0, { x: home.x + (this.map.reverse ? -130 : 130), y: home.y });
       }
       if (this.forwardMine) this.produce('miner', 1);
+      if (this.map.naval && !skirmish) navy.objectives(this);
     }
     base() {
       return this.entities.find((v) => !v.team && (v.type === 'hq' || v.type === 'mobile') && v.hp > 0);
@@ -394,9 +410,25 @@
     }
     sight(v) {
       if (v.type === 'radar' && !this.power(v.team).low) return 620;
-      return v.type === 'scout' || v.type === 'jet' ? 465 : Math.max(stats[v.type].range || 0, 180) + 85;
+      return ['scout', 'jet', 'patrol'].includes(v.type) ? 465 : Math.max(stats[v.type].range || 0, 180) + 85;
+    }
+    detected(sub, team) {
+      return (
+        sub.revealedUntil > this.time ||
+        this.entities.some(
+          (u) =>
+            u.team === team &&
+            u.hp > 0 &&
+            !u.build &&
+            !(u.disabledUntil > this.time) &&
+            stats[u.type].sonar &&
+            distance(u, sub) <= stats[u.type].sonar &&
+            (u.type !== 'sonar' || !this.power(team).low)
+        )
+      );
     }
     visible(e) {
+      if (e.team && e.type === 'sub') return this.detected(e, 0);
       // Base locations are known from the briefing. Enemy units need a spotter.
       if (!this.fog || !e.team || stats[e.type].w) return true;
       return this.entities.some((v) => !v.team && v.hp > 0 && !v.build && distance(e, v) <= this.sight(v));
@@ -477,6 +509,7 @@
           alert,
           cycle,
           delivered,
+          escorted: this.escorted,
           forwardMine: this.forwardMine,
           relays,
           kills,
@@ -503,7 +536,8 @@
         delete world.forwardMine;
         world.mission = {
           ...world.mission,
-          brief: 'Deliver 5,600 copper in 4:30. In this saved battle, every deposit counts toward the full quota.',
+          brief:
+            'Deliver 5,600 copper in 4:30. In this saved battle, every deposit counts toward the full quota.',
         };
       }
       const ids = new Map(units.map((u) => [u.id, u]));
@@ -513,11 +547,18 @@
         delete u.targetId;
       }
       world.entities = units;
+      // Earlier saves stored the deployed gunships but had no deck inventory.
+      for (const u of units) {
+        if (u.type === 'carrier' && !u.hangar) world.equipCarrier(u, world.airborne(u));
+        if (u.carrierId && !ids.has(u.carrierId)) delete u.carrierId;
+      }
       world.remap();
       world.revision = state.revision;
       return world;
     }
     get shield() {
+      if (this.goal === 'armada')
+        return this.relays.some((r) => !r.secured) || this.owned(1, 'carrier').some((v) => v.flagship);
       if (this.goal === 'stronghold') return this.relays.some((r) => !r.secured);
       return this.goal === 'siege' && this.entities.some((e) => e.team && e.type === 'power' && e.hp > 0);
     }
@@ -526,11 +567,28 @@
     }
     get targets() {
       switch (this.goal) {
+        case 'dockRaid':
+          return this.owned(1, 'shipyard');
+        case 'hunt':
+          return this.owned(1, 'sub')
+            .filter((u) => u.sector)
+            .map((u) => (this.visible(u) ? u : u.sector));
+        case 'escort':
+          return this.owned(0, 'freighter');
+        case 'armada':
+          if (this.shield)
+            return [
+              ...this.owned(1, 'carrier').filter((u) => u.flagship),
+              ...this.relays.filter((r) => !r.secured),
+            ];
+          break;
         case 'harvest':
           if (this.minePending) return [this.forwardMine];
           return this.owned(0, 'refinery').length ? this.owned(0, 'refinery') : this.owned(0, 'hq');
         case 'hold':
           return this.owned(0, 'hq');
+        case 'landing':
+        case 'patrol':
         case 'capture':
           return this.relays.filter((r) => !r.secured);
         case 'stronghold':
@@ -548,6 +606,26 @@
     objective() {
       if (this.base()?.type === 'mobile') return 'Deploy mobile HQ · D';
       switch (this.goal) {
+        case 'patrol':
+          return 'Buoys secured · ' + (3 - this.targets.length) + ' / 3';
+        case 'dockRaid':
+          return 'Shipyards down · ' + (2 - this.targets.length) + ' / 2';
+        case 'hunt':
+          return 'Submarines sunk · ' + (3 - this.targets.length) + ' / 3';
+        case 'landing':
+          return 'Land troops at the relay';
+        case 'escort':
+          return this.time < 30
+            ? 'Convoy departs · ' + timeLeft(30 - this.time)
+            : 'Escorted north · ' + this.escorted + ' / 2';
+        case 'armada':
+          if (this.shield)
+            return this.targets.length === 2
+              ? 'Sink flagship + take relay'
+              : this.relays[0].secured
+                ? 'Sink the flagship'
+                : 'Take the island relay';
+          break;
         case 'harvest':
           return (
             (this.forwardMine ? 'Total ' : '') +
@@ -588,7 +666,12 @@
         this.winner = 0;
         this.time = this.mission.duration;
       }
-      if (['raid', 'interdict'].includes(this.goal) && !this.targets.length) this.winner = 0;
+      if (['raid', 'interdict', 'dockRaid', 'hunt'].includes(this.goal) && !this.targets.length)
+        this.winner = 0;
+      if (this.goal === 'escort') {
+        if (this.escorted >= 2) this.winner = 0;
+        else if (this.escorted + this.targets.length < 2) this.winner = 1;
+      }
       if (!this.relays.length) return;
       for (const r of this.relays) {
         if (r.secured) continue;
@@ -596,7 +679,9 @@
           (u) =>
             u.hp > 0 &&
             stats[u.type].speed &&
-            stats[u.type].damage &&
+            (this.goal === 'patrol'
+              ? stats[u.type].ship && this.visible(u)
+              : stats[u.type].damage && !stats[u.type].ship) &&
             !stats[u.type].air &&
             distance(u, r) <= 100
         );
@@ -622,16 +707,18 @@
             });
           }
         }
-        if (r.elapsed + 1e-7 >= 8) {
+        if (r.elapsed + 1e-7 >= (this.goal === 'patrol' ? 6 : 8)) {
           r.secured = true;
           const text =
             this.goal === 'stronghold' && !this.shield
               ? 'Shield down · Attack the enemy HQ'
-              : 'Relay secured';
+              : this.goal === 'patrol'
+                ? 'Buoy secured'
+                : 'Relay secured';
           this.events.push({ kind: 'notice', text, x: r.x, y: r.y });
         }
       }
-      if (this.goal === 'capture' && !this.targets.length) this.winner = 0;
+      if (['capture', 'patrol', 'landing'].includes(this.goal) && !this.targets.length) this.winner = 0;
     }
     power(team = 0) {
       let draw = 0,
@@ -667,7 +754,7 @@
       e.repairIn = 0;
       return true;
     }
-    spawn(type, team, p, build = false) {
+    createUnit(type, team, p, build = false) {
       const spec = stats[type],
         angle = !!team !== !!this.map.reverse ? Math.PI * 0.91 : -0.28;
       const v = {
@@ -692,20 +779,30 @@
         mining: 0,
         flash: 0,
       };
+      if (type === 'landing') v.cargo = [];
+      return v;
+    }
+    spawn(type, team, p, build = false) {
+      const v = this.createUnit(type, team, p, build);
+      if (type === 'carrier') this.equipCarrier(v);
       this.entities.push(v);
-      if (spec.w) this.remap();
+      if (stats[type].w) this.remap();
       return v;
     }
     remap() {
       this.revision++;
       this.blocked.set(this.ground);
+      if (this.sea) this.sea.set(this.waterGrid);
       for (const v of this.entities) {
         const { w, h } = stats[v.type];
         if (!w || v.hp <= 0) continue;
         for (let y = v.y - h / 2 - 24; y <= v.y + h / 2 + 24; y += 8)
           for (let x = v.x - w / 2 - 24; x <= v.x + w / 2 + 24; x += 8) {
             const i = cell(x, y);
-            if (edge(point(i), v) < 21) this.blocked[i] = 1;
+            if (edge(point(i), v) < 21) {
+              this.blocked[i] = 1;
+              if (this.sea) this.sea[i] = 1;
+            }
           }
       }
     }
@@ -716,9 +813,14 @@
       return this.owned(team).reduce((n, v) => n + (v.build ? 0 : stats[v.type].cap || 0), 0);
     }
     used(team) {
+      const supply = (u) => (u.includedBy ? 0 : stats[u.type].supply || 0);
       return this.owned(team)
         .concat(this.queue[team])
-        .reduce((n, v) => n + (stats[v.type].supply || 0), 0);
+        .reduce(
+          (n, v) =>
+            n + supply(v) + (v.cargo || v.hangar || []).reduce((load, unit) => load + supply(unit), 0),
+          0
+        );
     }
     ready(type, team = 0) {
       return this.entities.some(
@@ -728,7 +830,11 @@
     requirement(type, team = 0) {
       if (!team && this.convoy) {
         if (!this.ready('hq')) return 'mobile';
-        if (['barracks', 'refinery', 'tower', 'radar', 'pad'].includes(type) && !this.ready('power'))
+        if (
+          (['barracks', 'refinery', 'tower', 'radar', 'pad'].includes(type) ||
+            navy.buildings.includes(type)) &&
+          !this.ready('power')
+        )
           return 'power';
         if (type === 'factory' && !this.ready('refinery')) return 'refinery';
       }
@@ -743,7 +849,8 @@
     }
     produce(type, team = 0) {
       const s = stats[type];
-      if (!units.includes(type) && !s?.air) return 'Choose a unit';
+      if (s?.ship && !this.sea) return 'Choose a naval map';
+      if (!units.includes(type) && !s?.air && !navy.ships.includes(type)) return 'Choose a unit';
       const required = this.requirement(type, team);
       if (required)
         return required === 'mobile'
@@ -761,6 +868,7 @@
       if (item) this.cash[team] += stats[item.type].cost;
     }
     placement(type, p, team = 0, mobile = null) {
+      if (navy.buildings.includes(type) && !this.sea) return 'Choose a naval map';
       if (!stats[type]?.w || (!mobile && type === 'hq')) return 'Choose a building';
       const required = !mobile && this.requirement(type, team);
       if (required)
@@ -778,9 +886,15 @@
         return 'Build closer to your base';
       if (p.x < w / 2 + 25 || p.y < h / 2 + 25 || p.x > W - w / 2 - 25 || p.y > H - h / 2 - 25)
         return 'Outside the map';
-      for (let y = p.y - h / 2 - 5; y < p.y + h / 2 + 11; y += 8)
-        for (let x = p.x - w / 2 - 5; x < p.x + w / 2 + 11; x += 8)
-          if (this.ground[cell(x, y)] || water(x, y, 24) || onBridge(x, y)) return 'Terrain blocked';
+      if (type === 'shipyard') {
+        if (Math.abs(this.map.bank(p.x, p.y)) > 38) return 'Place the shipyard on the shoreline';
+        if (this.map.groves.concat(this.map.rocks).some((g) => edge(g, { type, x: p.x, y: p.y }) < g.r + 12))
+          return 'Terrain blocked';
+      } else {
+        for (let y = p.y - h / 2 - 5; y < p.y + h / 2 + 11; y += 8)
+          for (let x = p.x - w / 2 - 5; x < p.x + w / 2 + 11; x += 8)
+            if (this.ground[cell(x, y)] || water(x, y, 24) || onBridge(x, y)) return 'Terrain blocked';
+      }
       if (ore.some((o) => Math.abs(o.x - p.x) < w / 2 + 80 && Math.abs(o.y - p.y) < h / 2 + 54))
         return 'Keep copper accessible';
       for (const e of this.entities) {
@@ -813,9 +927,12 @@
       this.spawn(type, team, p, true);
       return '';
     }
-    nearest(p) {
+    gridFor(v) {
+      return stats[v.type]?.ship ? this.sea : this.blocked;
+    }
+    nearest(p, grid = this.blocked) {
       const start = cell(p.x, p.y);
-      if (!this.blocked[start]) return start;
+      if (!grid[start]) return start;
       for (let r = 1; r < Math.max(NX, NY); r++) {
         let best = -1,
           d = Infinity;
@@ -823,7 +940,7 @@
           for (let k = -r; k <= r; k++) {
             if (Math.abs(k) !== r && Math.abs(j) !== r) continue;
             const i = cell(p.x + k * TILE, p.y + j * TILE);
-            if (!this.blocked[i] && distance(point(i), p) < d) {
+            if (!grid[i] && distance(point(i), p) < d) {
               best = i;
               d = distance(point(i), p);
             }
@@ -832,7 +949,7 @@
       }
       return start;
     }
-    clear(a, b) {
+    clear(a, b, grid = this.gridFor(a)) {
       // Walk every grid boundary, including corners, before taking a shortcut.
       const dx = b.x - a.x,
         dy = b.y - a.y,
@@ -847,7 +964,7 @@
       let ty = dy ? (p.y + (sy * TILE) / 2 - a.y) / dy : Infinity;
       while (i !== end) {
         if (Math.abs(tx - ty) < 1e-8) {
-          if (this.blocked[i + sx] || this.blocked[i + sy * NX]) return false;
+          if (grid[i + sx] || grid[i + sy * NX]) return false;
           i += sx + sy * NX;
           tx += stepX;
           ty += stepY;
@@ -858,15 +975,15 @@
           i += sy * NX;
           ty += stepY;
         }
-        if (this.blocked[i]) return false;
+        if (grid[i]) return false;
       }
       return true;
     }
-    route(a, b) {
-      const from = this.nearest(a),
-        to = this.nearest(b),
+    route(a, b, grid = this.gridFor(a)) {
+      const from = this.nearest(a, grid),
+        to = this.nearest(b, grid),
         finish = point(to);
-      if (from === to || this.clear(a, finish)) return [finish];
+      if (from === to || this.clear(a, finish, grid)) return [finish];
       // A* on the terrain grid. Disallow diagonal cuts between two obstructions.
       const parent = new Int32Array(NX * NY).fill(-1),
         cost = new Float32Array(NX * NY).fill(Infinity);
@@ -888,12 +1005,7 @@
         for (let y = -1; y <= 1; y++)
           for (let x = -1; x <= 1; x++) {
             const j = i + y * NX + x;
-            if (
-              state[j] === 2 ||
-              this.blocked[j] ||
-              (x && y && (this.blocked[i + x] || this.blocked[i + y * NX]))
-            )
-              continue;
+            if (state[j] === 2 || grid[j] || (x && y && (grid[i + x] || grid[i + y * NX]))) continue;
             const g = cost[i] + (x && y ? 1.414 : 1);
             if (g >= cost[j]) continue;
             parent[j] = i;
@@ -910,7 +1022,7 @@
       // Collapse straight segments to keep vehicles from zigzagging between cells.
       const waypoints = [];
       for (let i = 0, prev = a; i < path.length; i++) {
-        if (i === path.length - 1 || !this.clear(prev, path[i + 1])) {
+        if (i === path.length - 1 || !this.clear(prev, path[i + 1], grid)) {
           prev = path[i];
           waypoints.push(prev);
         }
@@ -927,6 +1039,7 @@
       v.repath = 0.7;
     }
     stop(v) {
+      if (v.type === 'landing') v.landAt = null;
       v.mode = 'idle';
       v.target = null;
       v.goal = null;
@@ -938,13 +1051,166 @@
         v.mining = 0;
       }
     }
+    equipCarrier(ship, deployed = []) {
+      deployed.forEach((plane, i) => {
+        plane.includedBy = ship.id;
+        plane.berth = i;
+      });
+      ship.hangar = stats.carrier.wing.slice(deployed.length).map((type, i) => {
+        const plane = this.createUnit(type, ship.team, ship);
+        plane.includedBy = ship.id;
+        plane.berth = deployed.length + i;
+        return plane;
+      });
+    }
+    airborne(ship) {
+      return this.entities.filter((u) => u.carrierId === ship.id && u.hp > 0);
+    }
+    flightDeck(ship) {
+      const slots = Array(stats.carrier.slots).fill(null);
+      for (const plane of ship.hangar.concat(this.airborne(ship))) slots[plane.berth] = plane;
+      return slots;
+    }
+    recall(ship) {
+      return this.dock(ship, this.airborne(ship));
+    }
+    dock(ship, planes) {
+      if (!ship.hangar || ship.hp <= 0) return 0;
+      const slots = this.flightDeck(ship);
+      let count = 0;
+      for (const u of planes) {
+        if (!stats[u.type].air || u.team !== ship.team || u.hp <= 0) continue;
+        if (u.carrierId !== ship.id) {
+          const berth = slots.indexOf(null);
+          if (berth < 0) continue;
+          slots[berth] = u;
+          u.berth = berth;
+        } else if (u.mode === 'dock') continue;
+        this.stop(u);
+        u.carrierId = ship.id;
+        u.mode = 'dock';
+        this.go(u, navy.deckPosition(u.berth, ship));
+        count++;
+      }
+      if (count) ship.hold = true;
+      return count;
+    }
+    approach(plane, dt) {
+      const ship = this.entities.find((u) => u.id === plane.carrierId && u.hp > 0);
+      if (!ship) return this.stop(plane);
+      const spot = navy.deckPosition(plane.berth, ship);
+      spot.x = clamp(spot.x, 24, W - 24);
+      spot.y = clamp(spot.y, 24, H - 24);
+      if (distance(spot, plane) > 12) {
+        if (!plane.goal || distance(spot, plane.goal) > 4) this.go(plane, spot);
+        this.drive(plane, dt);
+        plane.aim = plane.angle;
+        return;
+      }
+      if (ship.disabledUntil > this.time) return;
+      this.stop(plane);
+      ship.hangar.push({ ...plane, cooldown: 3 });
+      ship.hangar.sort((a, b) => a.berth - b.berth);
+      // Invalidate old orders, selections and enemy targets while safely aboard.
+      plane.hp = 0;
+    }
+    launch(ship, { target, plane } = {}) {
+      if (!ship.hangar || ship.hp <= 0 || ship.disabledUntil > this.time) return [];
+      if (target && ship.hold) return [];
+      const flight = ship.hangar.filter(
+        (u) => (!plane || u === plane) && u.cooldown <= 0 && (!target || canHit(u, target))
+      );
+      if (target) flight.splice(1);
+      if (!flight.length) return flight;
+      ship.hangar = ship.hangar.filter((u) => !flight.includes(u));
+      const dx = Math.cos(ship.angle),
+        dy = Math.sin(ship.angle);
+      for (const u of flight) {
+        u.carrierId = ship.id;
+        Object.assign(u, navy.deckPosition(u.berth, ship));
+        u.angle = u.aim = ship.angle;
+        u.launchedAt = this.time;
+        this.entities.push(u);
+      }
+      if (target) this.order(flight, target, 'attack');
+      else {
+        ship.hold = true;
+        this.order(flight, { x: ship.x + dx * 125, y: ship.y + dy * 125 });
+      }
+      this.events.push({ kind: 'launch', x: ship.x, y: ship.y, team: ship.team });
+      return flight;
+    }
+    board(boat, troops) {
+      if (boat.type !== 'landing' || boat.hp <= 0 || boat.team) return 0;
+      const before = boat.cargo.length;
+      for (const unit of troops) {
+        if (boat.cargo.length === 4) break;
+        const s = stats[unit.type];
+        if (
+          unit.team ||
+          unit.hp <= 0 ||
+          !s.speed ||
+          !s.damage ||
+          s.ship ||
+          s.air ||
+          distance(unit, boat) > 270
+        )
+          continue;
+        this.stop(unit);
+        // The passengers are no longer selectable or valid combat targets.
+        boat.cargo.push({ ...unit });
+        unit.hp = 0;
+      }
+      this.entities = this.entities.filter((u) => u.hp > 0);
+      return boat.cargo.length - before;
+    }
+    landingOrder(boat, p) {
+      // Walk from the destination toward the ship to find a beach on the correct island.
+      const inland = point(this.nearest(p));
+      const beach = this.route(inland, boat).at(-1) ?? inland;
+      const approach = point(this.nearest(beach, this.sea));
+      if (distance(approach, beach) >= 124) {
+        this.events.push({ kind: 'notice', text: 'No clear landing here · Try another beach' });
+        return;
+      }
+      boat.landAt = { beach, inland };
+      boat.mode = 'move';
+      this.go(boat, approach);
+    }
+    transport(v, dt) {
+      if (v.mode !== 'move') return;
+      const landing = v.landAt;
+      if (
+        landing &&
+        distance(v, landing.beach) < 124 &&
+        !this.blocked[cell(landing.beach.x, landing.beach.y)]
+      ) {
+        const troops = v.cargo.splice(0);
+        for (const unit of troops) {
+          Object.assign(unit, landing.beach);
+          this.entities.push(unit);
+        }
+        this.stop(v);
+        this.order(troops, landing.inland, 'advance');
+        if (!v.team)
+          this.events.push({ kind: 'notice', text: 'Troops ashore · Advancing inland', ...landing.beach });
+      } else if (!this.drive(v, dt)) {
+        if (landing && !v.team)
+          this.events.push({ kind: 'notice', text: 'Landing blocked · Choose another beach' });
+        this.stop(v);
+      }
+    }
     order(group, p, action = 'move') {
-      const active = group.filter((e) => stats[e.type].speed && e.hp > 0);
+      const active = group.filter((e) => stats[e.type].speed && e.hp > 0 && e.type !== 'freighter');
       const cols = Math.ceil(Math.sqrt(active.length)),
         rows = Math.ceil(active.length / cols);
       active.forEach((v, i) => {
         this.stop(v);
         if (action === 'stop') return;
+        if (v.cargo?.length && action === 'move' && !this.map.water(p.x, p.y)) {
+          this.landingOrder(v, p);
+          return;
+        }
         if (action === 'mine') {
           if (v.type === 'miner') {
             v.field = p;
@@ -954,6 +1220,7 @@
         }
         if (action === 'attack' && (!stats[v.type].damage || !canHit(v, p))) return;
         if (action === 'attack') {
+          if (v.hangar) v.hold = false;
           v.mode = 'attack';
           v.target = p;
           this.go(v, p);
@@ -979,7 +1246,7 @@
       // If the closest open cells are full, hold formation instead of jittering.
       if (this.time - v.checkPoint.at > 1 && !v.target && v.type !== 'miner') {
         const crowded = distance(v, v.path[v.path.length - 1]) < 110;
-        const obstructed = this.blocked[cell(v.goal.x, v.goal.y)] && distance(v, v.goal) < 150;
+        const obstructed = this.gridFor(v)[cell(v.goal.x, v.goal.y)] && distance(v, v.goal) < 150;
         if (distance(v, v.checkPoint) < 15 && (crowded || obstructed)) {
           v.goal = null;
           v.path = [];
@@ -992,10 +1259,10 @@
       v.angle = angle;
       const x = v.x + Math.cos(angle) * step,
         y = v.y + Math.sin(angle) * step;
-      if (!stats[v.type].air && this.blocked[cell(x, y)]) {
+      if (!stats[v.type].air && this.gridFor(v)[cell(x, y)]) {
         // A neighboring vehicle can push us off the planned line around a corner.
-        const safe = point(this.nearest(v));
-        v.path = [safe, ...this.route(safe, v.goal)];
+        const safe = point(this.nearest(v, this.gridFor(v)));
+        v.path = [safe, ...this.route(safe, v.goal, this.gridFor(v))];
         return true;
       }
       v.x = x;
@@ -1053,7 +1320,12 @@
     fire(v, t) {
       const s = stats[v.type];
       v.cooldown = s.reload;
+      if (v.type === 'carrier') {
+        if (!this.launch(v, { target: t }).length) v.cooldown = 1;
+        return;
+      }
       v.flash = 0.14;
+      if (v.type === 'sub') v.revealedUntil = this.time + 4;
       this.events.push({
         kind: 'shot',
         x: v.x,
@@ -1097,12 +1369,25 @@
           type: t.type,
         });
         if (!stats[t.type].w) {
-          if (t.team) this.kills++;
-          else this.losses++;
+          const lost = 1 + (t.cargo?.length || 0) + (t.hangar?.length || 0);
+          if (t.team) this.kills += lost;
+          else this.losses += lost;
+        }
+        if (t.hangar) {
+          for (const u of this.entities) {
+            if (u.carrierId === t.id) {
+              if (u.mode === 'dock') this.stop(u);
+              delete u.carrierId;
+              delete u.berth;
+            }
+            // Survivors, including planes transferred to another ship, now use their own supply.
+            if (u.includedBy === t.id) delete u.includedBy;
+            for (const plane of u.hangar || []) if (plane.includedBy === t.id) delete plane.includedBy;
+          }
         }
         if (
           ['hq', 'mobile'].includes(t.type) &&
-          (!t.team || ['hq', 'siege', 'stronghold'].includes(this.goal))
+          (!t.team || ['hq', 'siege', 'stronghold', 'armada'].includes(this.goal))
         )
           this.winner = 1 - t.team;
         if (t.team && t.type === 'power' && this.goal === 'siege' && !this.shield)
@@ -1117,7 +1402,13 @@
         v.aim = v.angle;
         return;
       }
-      if (v.target && (v.target.hp <= 0 || (!v.team && !this.visible(v.target)))) {
+      if (
+        v.target &&
+        (v.target.hp <= 0 ||
+          (v.hangar && (v.hold || !canHit(v, v.target))) ||
+          (!v.team && !this.visible(v.target)) ||
+          (v.team && v.target.type === 'sub' && !this.detected(v.target, 1)))
+      ) {
         if (v.mode === 'attack') this.stop(v);
         else {
           v.target = null;
@@ -1126,7 +1417,7 @@
           v.scan = 0;
         }
       }
-      if (!v.target && v.scan <= 0) {
+      if (!v.target && v.scan <= 0 && !v.hold && (!v.hangar || v.hangar.length)) {
         v.scan = 0.2;
         let best = Infinity;
         for (const e of this.entities) {
@@ -1134,6 +1425,7 @@
             e.team === v.team ||
             e.hp <= 0 ||
             !canHit(v, e) ||
+            (v.team && e.type === 'sub' && !this.detected(e, 1)) ||
             (e.team && e.type === 'hq' && this.shield) ||
             (!v.team && !this.visible(e))
           )
@@ -1170,12 +1462,20 @@
       }
     }
     separate() {
-      const vehicles = this.entities.filter((v) => stats[v.type].speed && v.hp > 0);
+      // During takeoff and final approach the aircraft are at different heights.
+      const vehicles = this.entities.filter(
+        (v) =>
+          stats[v.type].speed &&
+          v.hp > 0 &&
+          !(v.mode === 'dock' && v.goal && distance(v, v.goal) < 90) &&
+          !(v.launchedAt > this.time - 0.5)
+      );
       for (let i = 0; i < vehicles.length; i++) {
         const a = vehicles[i];
         for (let j = i + 1; j < vehicles.length; j++) {
           const b = vehicles[j];
-          if (!!stats[a.type].air !== !!stats[b.type].air) continue;
+          if (!!stats[a.type].air !== !!stats[b.type].air || !!stats[a.type].ship !== !!stats[b.type].ship)
+            continue;
           const d = distance(a, b);
           const gap = (stats[a.type].r + stats[b.type].r) * 1.08 - d;
           if (gap <= 0) continue;
@@ -1188,7 +1488,7 @@
             const x = v.x + sign * dx,
               y = v.y + sign * dy;
             if (
-              stats[v.type].air ? x > 16 && x < W - 16 && y > 16 && y < H - 16 : !this.blocked[cell(x, y)]
+              stats[v.type].air ? x > 16 && x < W - 16 && y > 16 && y < H - 16 : !this.gridFor(v)[cell(x, y)]
             ) {
               v.x = x;
               v.y = y;
@@ -1199,6 +1499,7 @@
     }
     opponent() {
       if (!this.owned(1, 'hq').length) return;
+      if (this.map.naval) return navy.opponent(this);
       if (this.think <= this.time) {
         this.think = this.time + 5;
         const plan =
@@ -1264,9 +1565,11 @@
           job.left -= dt * (low[team] ? 0.5 : 1);
           if (job.left <= 0) {
             const east = !!team !== !!this.map.reverse;
-            const p = point(this.nearest({ x: f.x, y: f.y + (east ? -87 : 87) }));
+            const p = stats[job.type].ship
+              ? point(this.nearest(f, this.sea))
+              : point(this.nearest({ x: f.x, y: f.y + (east ? -87 : 87) }));
             const v = this.spawn(job.type, team, p);
-            if (f.rally) this.order([v], f.rally, v.type === 'miner' ? 'move' : 'advance');
+            if (f.rally) this.order([v], f.rally, stats[v.type].damage ? 'advance' : 'move');
             q.splice(i, 1);
             this.events.push({ kind: 'ready', x: v.x, y: v.y, type: v.type, team });
           }
@@ -1291,7 +1594,17 @@
             if (v.hp === s.hp) v.repairing = false;
           }
         }
-        if (v.type === 'tower' && low[v.team]) {
+        if (v.type === 'shipyard' && !low[v.team] && this.cash[v.team] >= 5 && !(v.serviceAt > this.time)) {
+          const ship = this.owned(v.team).find(
+            (u) => stats[u.type].ship && u.hp < stats[u.type].hp && distance(u, v) < 185
+          );
+          if (ship) {
+            ship.hp = Math.min(ship.hp + 25, stats[ship.type].hp);
+            this.cash[v.team] -= 5;
+            v.serviceAt = this.time + 0.5;
+          }
+        }
+        if ((v.type === 'tower' || v.type === 'battery') && low[v.team]) {
           v.flash = 0;
           continue;
         }
@@ -1299,11 +1612,29 @@
         v.repath -= dt;
         v.scan -= dt;
         v.flash = Math.max(0, v.flash - dt);
-        if (v.type === 'mobile') {
+        if (v.hangar) {
+          for (const u of v.hangar) {
+            u.hp = Math.min(stats[u.type].hp, u.hp + 18 * dt);
+            u.cooldown = u.cooldown <= dt + 1e-7 ? 0 : u.cooldown - dt;
+          }
+        }
+        if (v.type === 'freighter') navy.escort(this, v, dt);
+        else if (v.mode === 'dock') this.approach(v, dt);
+        else if (v.type === 'landing') this.transport(v, dt);
+        else if (v.type === 'mobile') {
           if (v.mode === 'move' && !this.drive(v, dt)) this.stop(v);
         } else if (v.type === 'miner') this.harvest(v, dt);
         else if (s.damage) this.combat(v, dt);
         if (this.winner !== null) break;
+      }
+      if (this.sea) {
+        for (const v of this.entities) {
+          if (v.team && v.type === 'sub' && v.hp > 0) {
+            const tracked = this.visible(v);
+            if (tracked && !v.tracked) this.events.push({ kind: 'contact', x: v.x, y: v.y });
+            v.tracked = tracked;
+          }
+        }
       }
       this.separate();
       this.entities = this.entities.filter((e) => e.hp > 0);
@@ -1318,6 +1649,7 @@
     STRIKE_RADIUS,
     stats,
     units,
+    navy: [...navy.buildings, ...navy.ships],
     buildings,
     air,
     factions,

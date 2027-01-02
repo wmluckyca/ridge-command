@@ -15,7 +15,7 @@ function establishBase(w) {
   assert.equal(w.construct('factory', { x: 533, y: 610 }), '');
 }
 test('all campaign and skirmish starts have accessible units, ore, production and distinct layouts', () => {
-  assert.equal(missions.length, 12);
+  assert.equal(missions.length, 18);
   const layouts = new Set();
   for (const [index, m] of missions.entries()) {
     const w = new World(index);
@@ -23,7 +23,7 @@ test('all campaign and skirmish starts have accessible units, ore, production an
     assert.equal(w.goal, m.goal);
     assert.equal(w.power().low, false);
     for (const u of w.entities.filter((e) => stats[e.type].speed && !stats[e.type].air))
-      assert.equal(w.blocked[cell(u.x, u.y)], 0, m.name);
+      assert.equal(w.gridFor(u)[cell(u.x, u.y)], 0, m.name);
     if (m.convoy) establishBase(w);
     for (const team of [0, 1]) {
       assert.ok(w.owned(team, 'factory').length);
@@ -43,11 +43,12 @@ test('all campaign and skirmish starts have accessible units, ore, production an
     skirmish.hit(skirmish.targets[0], 2000);
     assert.equal(skirmish.winner, 0);
   }
-  assert.equal(layouts.size, 12);
+  assert.equal(layouts.size, missions.length);
 });
 
 // Follow legal orders with normal income, hostile AI and the same fixed timestep as the renderer.
-for (const [i, m] of missions.entries()) {
+// Chapter III has a separate set of naval strategies in navy.test.cjs.
+for (const [i, m] of missions.slice(0, 12).entries()) {
   test(m.name + ' can be cleared on Regular without modifying the simulation', () => {
     const g = new World(i);
     if (m.convoy) {
@@ -143,8 +144,8 @@ for (const [i, m] of missions.entries()) {
     }
   });
 }
-test('later missions send larger opening forces and give less time between attacks', () => {
-  const openings = missions.map((m, i) => {
+test('Chapters I and II send larger opening forces and give less time between attacks', () => {
+  const openings = missions.slice(0, 12).map((m, i) => {
     const w = new World(i);
     const first = w.nextWave;
     clock(w, first + 0.1);

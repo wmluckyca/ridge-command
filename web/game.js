@@ -20,7 +20,7 @@
     queueKey = '',
     selectKey = '';
   const groups = new Map();
-  const tabs = { units, buildings, air };
+  const tabs = { units, buildings, air, navy: Ridge.navy };
   const speeds = [1, 1.5, 2, 0.75];
   let speed = 1;
   let rally = false,
@@ -30,13 +30,14 @@
     saveWarning = false;
   const inMenu = () => !$('operations').hidden;
   const keys = new Set(),
-    hotkeys = ['q', 'w', 'e', 'r', 't', 'y'];
+    hotkeys = ['q', 'w', 'e', 'r', 't', 'y', 'u', 'i', 'o'];
   const timeString = Operations.time;
   const combatVehicle = (v) => stats[v.type].speed && stats[v.type].damage;
-  const vehicles = () => selected.filter((v) => stats[v.type].speed && v.hp > 0);
-  const icon = (type) => {
+  const fleetUnit = (u) => combatVehicle(u) && u.mode !== 'dock' && (stats[u.type].ship || stats[u.type].air);
+  const vehicles = () => selected.filter((v) => stats[v.type].speed && v.hp > 0 && v.type !== 'freighter');
+  const icon = (type, hangar) => {
     const img = Art.canvas(320, 210);
-    Art.portrait(img.getContext('2d'), type);
+    Art.portrait(img.getContext('2d'), type, 0, hangar);
     return img;
   };
   function toast(text, warn = false) {
@@ -63,14 +64,88 @@
     selectKey = '';
     selectionHUD();
   }
+  function launch(plane) {
+    const flight = game.launch(selected[0], { plane });
+    if (!flight.length) return;
+    started = true;
+    select(flight);
+    toast('Aircraft selected · Click a target or destination');
+  }
+  const berths = Array.from({ length: stats.carrier.slots }, () => {
+    const slot = document.createElement('button');
+    slot.append(Art.canvas(112, 72), document.createElement('span'));
+    $('berths').append(slot);
+    return slot;
+  });
+  function deckHUD(ship) {
+    const wing = game.flightDeck(ship);
+    const flying = wing.filter((u) => u && !ship.hangar.includes(u));
+    const disabled = ship.disabledUntil > game.time;
+    $('selected').textContent = 'Carrier · ' + ship.hangar.length + ' aboard · ' + flying.length + ' flying';
+    $('hint').textContent = disabled
+      ? 'Flight deck disabled by EMP'
+      : wing.includes(null)
+        ? 'Select aircraft and click the ship to dock'
+        : 'Click a slot to launch or select one aircraft';
+    $('launch').disabled = disabled || !ship.hangar.some((u) => u.cooldown <= 0);
+    $('recall').disabled = !flying.some((u) => u.mode !== 'dock');
+    $('auto-launch').setAttribute('aria-pressed', String(!ship.hold));
+    $('auto-launch').textContent = ship.hold ? 'Auto off' : 'Auto on';
+    berths.forEach((slot, i) => {
+      const u = wing[i];
+      const img = slot.firstChild;
+      const type = u?.type || '';
+      if (slot.dataset.aircraft !== type) {
+        slot.dataset.aircraft = type;
+        img.hidden = !u;
+        if (u) Art.portrait(img.getContext('2d'), type);
+      }
+      if (!u) {
+        slot.disabled = true;
+        slot.lastChild.textContent = 'Free';
+        slot.title = 'Select a gunship or interceptor and click this carrier';
+        slot.setAttribute('aria-label', 'Free berth ' + (i + 1));
+        slot.removeAttribute('data-state');
+        slot.style.removeProperty('--hp');
+        slot.onclick = null;
+        return;
+      }
+      const out = flying.includes(u);
+      const hp = Math.floor((100 * u.hp) / stats[type].hp) + '%';
+      const waiting = !out && (disabled || u.cooldown > 0);
+      slot.disabled = waiting;
+      slot.dataset.state = out ? 'flight' : waiting ? 'service' : 'ready';
+      slot.style.setProperty('--hp', hp);
+      let status = hp === '100%' ? 'Ready' : hp;
+      if (out) status = u.mode === 'dock' ? 'Return' : 'Flying';
+      else if (waiting) status = disabled ? 'EMP' : Math.ceil(u.cooldown) + 's';
+      slot.lastChild.textContent = status;
+      const action = out ? 'Select' : disabled ? 'Disabled' : waiting ? 'Rearming' : 'Launch';
+      slot.title = action + ' ' + stats[type].name + ' · ' + hp + ' HP · Rank ' + rank(u);
+      slot.setAttribute('aria-label', slot.title);
+      slot.onclick = () => {
+        if (!out) return launch(u);
+        if (u.hp <= 0) return;
+        select([u]);
+        view.focus(u.x, u.y);
+      };
+    });
+  }
   function selectionHUD() {
     const focus = selected[0];
+    const carrier = selected.find((v) => v.hangar);
+    const singleCarrier = carrier && selected.length === 1;
+    $('flight-deck').hidden = !singleCarrier;
     const id =
       selected.map((e) => e.id).join(',') +
+      '-' +
+      (carrier?.hangar.map((u) => u.id).join(',') || '') +
       '-' +
       (focus?.build > 0) +
       '-' +
       !!focus?.repairing +
+      '-' +
+      (focus?.cargo?.length || 0) +
       '-' +
       (focus ? rank(focus) : 0) +
       '-' +
@@ -81,7 +156,7 @@
       group.replaceChildren();
       for (const type of new Set(selected.map((v) => v.type))) {
         const item = document.createElement('div');
-        item.append(icon(type));
+        item.append(icon(type, type === 'carrier' ? carrier.hangar : undefined));
         const amount = selected.filter((e) => e.type === type).length;
         if (amount > 1) {
           const counter = document.createElement('b');
@@ -111,6 +186,18 @@
                 : selected.length === 1 && rank(first)
                   ? 'Rank ' + rank(first) + ' · +' + rank(first) * 12 + '% damage'
                   : 'Click to move or attack';
+      const craft = selected.length === 1 && first?.type === 'landing';
+      $('board').hidden = !craft || first.cargo.length >= 4;
+      if (craft) {
+        $('selected').textContent = 'Landing craft · ' + first.cargo.length + ' / 4';
+        $('hint').textContent = first.cargo.length
+          ? 'Click land to disembark'
+          : 'Move near ground troops to load';
+      } else if (first && game.map.naval && selected.every((v) => stats[v.type].air)) {
+        $('hint').textContent = 'Click a carrier to dock · C selects the ship';
+      } else if (first && selected.length === 1 && (stats[first.type].ship || first.type === 'sonar')) {
+        $('hint').textContent = stats[first.type].info;
+      }
       const structure = first && stats[first.type].w;
       $('repair').hidden = !structure || !!first.build || first.hp >= stats[first.type].hp - 0.01;
       $('repair').textContent = first?.repairing ? 'Stop repair' : 'Repair';
@@ -118,11 +205,12 @@
       $('sell').hidden = !structure || first.type === 'hq';
       if (!$('sell').hidden)
         $('sell').textContent = 'Sell +' + Math.floor(stats[first.type].cost * (first.build ? 1 : 0.5));
-      $('rally').hidden = !structure || !['factory', 'barracks', 'pad'].includes(first.type);
+      $('rally').hidden = !structure || !['factory', 'barracks', 'pad', 'shipyard'].includes(first.type);
       $('unpack').hidden = game.base()?.type !== 'mobile';
       $('attack').hidden = !selected.some(combatVehicle);
       $('stop').hidden = !vehicles().length;
     }
+    if (singleCarrier) deckHUD(carrier);
   }
   function openTab(name) {
     cancel();
@@ -130,6 +218,7 @@
     for (const id of Object.keys(tabs)) $(id).classList.toggle('active', name === id);
     $('catalog').replaceChildren();
     $('catalog').classList.toggle('air', name === 'air');
+    $('catalog').classList.toggle('navy', name === 'navy');
     const catalog = tabs[tab];
     catalog.forEach((type, i) => {
       const s = stats[type],
@@ -144,7 +233,7 @@
         s.cost +
         '</span></div>';
       const label = document.createElement('b');
-      label.textContent = s.name;
+      label.textContent = type === 'battery' ? 'Battery' : s.name;
       button.append(icon(type), label);
       button.onclick = (event) => {
         if (type === placing) {
@@ -162,7 +251,7 @@
             const building = game.owned(0, need).find((e) => e.build);
             if (building) toast(stats[need].name + ' ready in ' + Math.ceil(building.build) + 's');
             else {
-              openTab(air.includes(need) ? 'air' : 'buildings');
+              openTab(need === 'shipyard' ? 'navy' : air.includes(need) ? 'air' : 'buildings');
               $('catalog')
                 .querySelector('[data-type="' + need + '"]')
                 .classList.add('chosen');
@@ -179,7 +268,9 @@
           placing = type;
           button.classList.add('chosen');
           $('instruction').textContent =
-            'Place ' + s.name + '  ·  Click clear ground near your base  ·  Esc to cancel';
+            type === 'shipyard'
+              ? 'Place on the shoreline near your base · Esc to cancel'
+              : 'Place ' + s.name + '  ·  Click clear ground near your base  ·  Esc to cancel';
           $('instruction').hidden = false;
         } else {
           const batch = event.shiftKey ? 5 : 1;
@@ -347,8 +438,11 @@
       : Operations.number(index) + ' / ' + game.mission.role;
     view.load(game.map);
     const mobile = game.base().type === 'mobile';
-    select(mobile ? [game.base()] : game.owned(0).filter(combatVehicle));
-    openTab(mobile ? 'buildings' : 'units');
+    $('navy').hidden = $('fleet').hidden = $('naval-help').hidden = !game.map.naval;
+    $('army').title = game.map.naval ? 'Select ground combat units' : 'Select all combat units';
+    $('tabs').classList.toggle('maritime', !!game.map.naval);
+    select(mobile ? [game.base()] : game.owned(0).filter(game.map.naval ? fleetUnit : combatVehicle));
+    openTab(mobile ? 'buildings' : game.map.naval ? 'navy' : 'units');
     if (modal.open) modal.close();
     hud();
     view.draw(game, selected, null, 0, 0);
@@ -410,9 +504,11 @@
         ? game.skirmish
           ? 'The enemy headquarters fell.'
           : mission.victory
-        : game.base() && mission.deadline
-          ? loss
-          : 'Your headquarters fell.') +
+        : game.base() && game.goal === 'escort'
+          ? 'Two freighters were lost. The blockade held.'
+          : game.base() && mission.deadline
+            ? loss
+            : 'Your headquarters fell.') +
       '\n' +
       timeString(game.time) +
       '  ·  ' +
@@ -462,6 +558,18 @@
     else if (game.winner === null) resume();
     else missionsMenu();
   }
+  function loadCraft(boat, troops) {
+    const count = game.board(boat, troops);
+    if (!count) {
+      toast(boat.cargo.length === 4 ? 'Landing craft full' : 'Move within 270 of troops to load', true);
+      return;
+    }
+    started = true;
+    select([boat]);
+    sound('launch');
+    toast('Troops aboard · Click land to disembark');
+    hud();
+  }
   function order(p, right = false, shift = false) {
     if (placing) {
       if (right) {
@@ -493,11 +601,52 @@
     }
     const target = view.pick(game, p);
     const first = selected[0];
-    if (rally || (right && first && ['factory', 'barracks', 'pad'].includes(first.type))) {
+    if (rally || (right && first && ['factory', 'barracks', 'pad', 'shipyard'].includes(first.type))) {
       first.rally = p;
       view.pulse(p, '#93eaff');
       cancel();
       sound('click');
+      return;
+    }
+    if (
+      !shift &&
+      !attackMove &&
+      target?.hangar &&
+      !target.team &&
+      selected.length &&
+      selected.every((u) => stats[u.type].air)
+    ) {
+      const count = game.dock(target, selected);
+      if (!count) {
+        toast(
+          selected.every((u) => u.mode === 'dock' && u.carrierId === target.id)
+            ? 'Already returning to this carrier'
+            : 'Carrier full · Six aircraft assigned',
+          true
+        );
+        return;
+      }
+      started = true;
+      const remaining = selected.filter((u) => u.carrierId !== target.id);
+      select(remaining.length ? remaining : [target]);
+      view.pulse(target, '#93eaff');
+      sound('click');
+      toast(
+        count +
+          ' inbound' +
+          (remaining.length ? ' · Carrier full · Others still selected' : ' · Auto launch off')
+      );
+      return;
+    }
+    if (
+      !shift &&
+      !attackMove &&
+      target?.type === 'landing' &&
+      !target.team &&
+      !selected.includes(target) &&
+      selected.some((u) => combatVehicle(u) && !stats[u.type].ship && !stats[u.type].air)
+    ) {
+      loadCraft(target, vehicles());
       return;
     }
     if (!right && !attackMove && target && !target.team) {
@@ -509,9 +658,10 @@
         select([target]);
         if (['factory', 'barracks'].includes(target.type)) openTab('units');
         if (target.type === 'pad' || target.type === 'radar') openTab('air');
+        if (['shipyard', 'battery', 'sonar'].includes(target.type)) openTab('navy');
         if (target.type === 'hq') openTab('buildings');
       }
-      sound('click');
+      sound(stats[target.type].sonar ? 'sonar' : 'click');
       return;
     }
     const moving = vehicles();
@@ -523,16 +673,23 @@
     if (!attackMove && target?.team === 1 && moving.some(combatVehicle)) {
       if (game.shield && target.type === 'hq') {
         toast(
-          game.goal === 'stronghold'
-            ? 'Secure both relays to remove the shield'
-            : 'Destroy both generators to remove the shield',
+          game.goal === 'armada'
+            ? 'Sink the flagship and take the island relay'
+            : game.goal === 'stronghold'
+              ? 'Secure both relays to remove the shield'
+              : 'Destroy both generators to remove the shield',
           true
         );
         return;
       }
       const attackers = moving.filter((v) => combatVehicle(v) && canHit(v, target));
       if (!attackers.length) {
-        toast('Use scouts, rockets or interceptors against aircraft', true);
+        toast(
+          game.map.naval
+            ? 'This unit cannot attack that target'
+            : 'Use scouts, rockets or interceptors against aircraft',
+          true
+        );
         return;
       }
       game.order(attackers, target, 'attack');
@@ -730,8 +887,35 @@
     else view.home();
     view.pulse(home);
   };
+  $('board').onclick = () => loadCraft(selected[0], game.owned(0));
+  $('launch').onclick = () => launch();
+  $('recall').onclick = () => {
+    cancel();
+    const count = game.recall(selected[0]);
+    if (!count) return;
+    started = true;
+    sound('click');
+    toast(count + ' returning · Auto launch off');
+    selectionHUD();
+  };
+  $('auto-launch').onclick = () => {
+    cancel();
+    const ship = selected[0];
+    ship.hold = !ship.hold;
+    started = true;
+    sound('click');
+    selectionHUD();
+  };
+  $('fleet').onclick = () => {
+    const fleet = game.owned(0).filter(fleetUnit);
+    if (!fleet.length) return toast('Build ships at a shipyard');
+    select(fleet);
+    sound(fleet.some((v) => stats[v.type].sonar) ? 'sonar' : 'click');
+  };
   $('army').onclick = () => {
-    const army = game.owned(0).filter(combatVehicle);
+    const army = game
+      .owned(0)
+      .filter((u) => combatVehicle(u) && (!game.map.naval || (!stats[u.type].air && !stats[u.type].ship)));
     if (!army.length) {
       toast('Train combat units at a factory');
       return;
@@ -756,6 +940,7 @@
   $('units').onclick = () => openTab('units');
   $('buildings').onclick = () => openTab('buildings');
   $('air').onclick = () => openTab('air');
+  $('navy').onclick = () => openTab('navy');
   const testSound = $('test-sound');
   const testLabel = testSound.querySelector('span');
   function setMuted(muted) {
@@ -851,11 +1036,22 @@
     }
     if (key === 'tab') {
       e.preventDefault();
-      const names = Object.keys(tabs);
+      const names = Object.keys(tabs).filter((name) => !$(name).hidden);
       openTab(names[(names.indexOf(tab) + 1) % names.length]);
       return;
     }
+    if ((key === 'l' || key === 'c') && game.map.naval) {
+      const type = key === 'c' ? 'carrier' : 'landing';
+      const boats = game.owned(0, type);
+      if (!boats.length) return toast('Build a ' + stats[type].name.toLowerCase() + ' at the shipyard');
+      const home = boats.find((v) => v.id === selected[0]?.carrierId);
+      const boat = home || boats[(boats.indexOf(selected[0]) + 1) % boats.length];
+      select([boat]);
+      view.focus(boat.x, boat.y);
+      return;
+    }
     const id = {
+      n: 'fleet',
       ' ': 'home',
       f: 'army',
       b: 'support',
@@ -915,7 +1111,17 @@
             sound('ready');
             if (!view.visible(e)) toast(stats[e.type].name + ' ready');
           }
-          if (['boom', 'shot'].includes(e.kind) && view.visible(e)) sound(e.kind);
+          if (e.kind === 'shot' && view.visible(e)) {
+            const effect =
+              e.type === 'sub'
+                ? 'torpedo'
+                : ['battery', 'cruiser', 'destroyer'].includes(e.type)
+                  ? 'salvo'
+                  : 'shot';
+            sound(effect);
+          }
+          if (['boom', 'launch'].includes(e.kind) && view.visible(e)) sound(e.kind);
+          if (e.kind === 'contact') sound('sonar');
           if (e.kind === 'boom' && e.team === 0 && stats[e.type].w)
             toast(stats[e.type].name + ' destroyed', true);
           view.effect(e);

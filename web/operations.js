@@ -1,6 +1,7 @@
 // Local campaign records and one resumable match. Replays never lock a mission.
 (function () {
   'use strict';
+  const chapters = ['chapter-one', 'chapter-two', 'chapter-three'];
   const { missions, maps, difficulties, factions } = Ridge;
   const $ = (id) => document.getElementById(id);
   const number = (n) => String(n + 1).padStart(2, '0');
@@ -50,7 +51,7 @@
       save('options', options());
       update();
     };
-    for (const [index, id] of ['chapter-one', 'chapter-two'].entries()) {
+    for (const [index, id] of chapters.entries()) {
       $(id).onclick = () => {
         if (Math.floor(mission / 6) === index) return;
         mission = 6 * index;
@@ -92,7 +93,7 @@
   function populate() {
     $('mission-list').replaceChildren();
     const page = Math.floor(mission / 6);
-    for (const [index, id] of ['chapter-one', 'chapter-two'].entries()) {
+    for (const [index, id] of chapters.entries()) {
       $(id).classList.toggle('active', index === page);
       $(id).setAttribute('aria-pressed', String(index === page));
     }
@@ -111,7 +112,8 @@
         m.name +
         '</strong><small>' +
         (skirmish
-          ? {
+          ? m.region ||
+            {
               pine: 'Pine forest',
               dunes: 'Desert oasis',
               snow: 'Glacier',
@@ -149,7 +151,7 @@
       : '<b>' + Object.keys(record).length + ' / ' + missions.length + '</b> &nbsp; missions cleared';
     $('campaign').classList.toggle('active', !skirmish);
     $('skirmish').classList.toggle('active', skirmish);
-    const chapter = mission < 6 ? 'I' : 'II';
+    const chapter = ['I', 'II', 'III'][Math.floor(mission / 6)];
     $('campaign-name').hidden = skirmish;
     $('list-title').textContent = skirmish ? 'Maps' : 'Chapter ' + chapter;
     $('deploy').textContent = skirmish ? 'Start Skirmish' : 'Start Mission';
@@ -166,11 +168,17 @@
     $('perk').textContent = factions[settings.faction].perk;
     $('faction').title = $('perk').textContent;
     const funds = settings.funds || (settings.convoy ? 2800 : m.cash);
-    const behavior = {
-      rush: 'Raiders attack your harvesters early.',
-      siege: 'Expect larger armored waves.',
-      standard: 'Expect mixed enemy waves.',
-    };
+    const behavior = maps[mission].naval
+      ? {
+          rush: 'Expect early patrol boats and subs.',
+          siege: 'Expect cruisers with destroyer escorts.',
+          standard: 'Expect mixed naval attacks.',
+        }
+      : {
+          rush: 'Raiders attack your harvesters early.',
+          siege: 'Expect larger armored waves.',
+          standard: 'Expect mixed enemy waves.',
+        };
     $('orders').textContent = skirmish
       ? (funds + difficulties[level].bonus).toLocaleString('en-US') +
         ' copper. ' +

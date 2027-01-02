@@ -84,6 +84,13 @@
   ];
   function mapRoads(map) {
     if (!map.id) return roads;
+    if (map.naval) {
+      const y = map.spawns[0].y;
+      return [
+        [16, [-20, y + 52, 130, y + 19, 254, y + 62, 478, y - 46]],
+        [11, [231, y - 165, 276, y - 63, 240, y + 84, 249, y + 169]],
+      ];
+    }
     if (map.horizontal)
       return [
         [30, [-10, 389, 450, 390, 1400, 395, 2060, 390]],
@@ -158,6 +165,36 @@
     return c.getImageData(0, 0, W, H).data;
   }
   const climates = {
+    strait: [
+      [63, 103, 53],
+      [166, 150, 80],
+      [153, 127, 89],
+    ],
+    docklands: [
+      [84, 98, 98],
+      [140, 123, 101],
+      [120, 117, 104],
+    ],
+    packice: [
+      [140, 180, 204],
+      [232, 239, 241],
+      [122, 151, 168],
+    ],
+    atoll: [
+      [43, 110, 61],
+      [144, 171, 79],
+      [172, 142, 91],
+    ],
+    sound: [
+      [40, 81, 75],
+      [127, 136, 86],
+      [123, 109, 83],
+    ],
+    bastion: [
+      [66, 65, 77],
+      [143, 115, 97],
+      [109, 99, 95],
+    ],
     pine: [
       [87, 114, 56],
       [146, 142, 68],
@@ -221,6 +258,36 @@
   };
   // Deep water, shallows and the material exposed along the edge.
   const shores = {
+    strait: [
+      [17, 79, 99],
+      [65, 166, 148],
+      [206, 177, 122],
+    ],
+    docklands: [
+      [28, 56, 78],
+      [89, 132, 141],
+      [148, 145, 127],
+    ],
+    packice: [
+      [26, 74, 126],
+      [124, 209, 232],
+      [216, 239, 246],
+    ],
+    atoll: [
+      [13, 101, 149],
+      [74, 222, 199],
+      [239, 208, 143],
+    ],
+    sound: [
+      [18, 57, 68],
+      [75, 134, 131],
+      [138, 142, 120],
+    ],
+    bastion: [
+      [45, 52, 91],
+      [103, 122, 167],
+      [165, 130, 119],
+    ],
     pine: [
       [24, 87, 100],
       [54, 151, 143],
@@ -272,8 +339,8 @@
     const [wet, arid, roadColor] = climates[biome];
     const [deep, shallow, beach] = shores[biome] || shores.pine;
     const desert = biome === 'dunes' || biome === 'highway';
-    const paved = ['harbor', 'citadel'].includes(biome);
-    const coast = biome === 'coast';
+    const paved = ['harbor', 'citadel', 'docklands', 'bastion'].includes(biome);
+    const coast = biome === 'coast' || biome === 'atoll';
     const image = c.createImageData(W, H),
       pixels = image.data,
       road = paths(map);
@@ -314,8 +381,12 @@
         }
         if (bank < (coast ? 94 : 43)) {
           if (bank < 0) {
-            const near = clamp(1 + bank / (coast ? 103 : 44), 0, 1);
+            const near = clamp(1 + bank / (coast ? 103 : map.naval ? 86 : 44), 0, 1);
             let shine = noise(x, y * 6, 22) * 12 + medium * 13 + grain * 0.21;
+            if (map.naval) {
+              shine += large * 24 + noise(x + y * 0.5, y * 3, 64) * 14;
+              if (bank > -23 && Math.sin(bank * 0.46 + medium * 6) + patch > 1.06) shine += 60 * near;
+            }
             if (coast && Math.sin(bank * 0.17 + medium * 2) + patch > 1.05) shine += 97 * near;
             if (biome === 'ash') shine = Math.min(0, patch * 360 + small * 115) + medium * 50;
             red = deep[0] + near * (shallow[0] - deep[0]) + shine;
@@ -349,6 +420,9 @@
   const granite = ['#273645', '#4f677a', '#708693', '#465766', '#a6c1d2', '#f3fbff'];
   const basalt = ['#211e26', '#433542', '#58434b', '#392f39', '#72585d', '#997373'];
   const stone = {
+    packice: granite,
+    bastion: basalt,
+    atoll: sandstone,
     snow: granite,
     airfield: granite,
     dunes: sandstone,
@@ -715,7 +789,7 @@
         continue;
       }
       const color = pick(
-        biome === 'snow' || biome === 'airfield'
+        biome === 'snow' || biome === 'airfield' || biome === 'packice'
           ? ['#ffffffd0', '#61849750', '#bed6e7af']
           : biome === 'ash'
             ? ['#2e242b98', '#6954568a', '#aa4b2775']
@@ -751,9 +825,10 @@
       const d = map.bank(x, y);
       if (d > -7 && d < 18 && !map.horizontal) crag(c, x, y, rand(1.5, random() < 0.13 ? 12 : 5), biome);
     }
-    Art.landmarks(c, map, rand);
+    if (map.naval) Art.seascape(c, map, rand);
+    else Art.landmarks(c, map, rand);
     for (const b of bridges) bridge(c, b, map);
-    if (!['coast', 'harbor', 'citadel', 'airfield'].includes(biome)) {
+    if (!map.naval && !['coast', 'harbor', 'citadel', 'airfield'].includes(biome)) {
       for (const flip of [false, true]) {
         c.save();
         if (flip) {
@@ -768,8 +843,9 @@
     for (const o of ore) copper(c, o.x, o.y);
     const foliage = [];
     for (const g of groves) {
-      if (['harbor', 'citadel', 'quarry'].includes(biome)) {
-        Art.industrialBlock(c, g, biome, rand);
+      if (biome === 'atoll') continue;
+      if (['harbor', 'citadel', 'quarry', 'docklands', 'bastion'].includes(biome)) {
+        Art.industrialBlock(c, g, { docklands: 'harbor', bastion: 'citadel' }[biome] || biome, rand);
         continue;
       }
       for (let j = 0; j < g.r * g.r * 0.026; j++) {
@@ -828,7 +904,9 @@
     }
     foliage.sort((a, b) => a.y - b.y);
     for (const tree of foliage)
-      tree.rock ? crag(c, tree.x, tree.y, tree.rock, biome) : treeCrown(c, tree, biome);
+      tree.rock
+        ? crag(c, tree.x, tree.y, tree.rock, biome)
+        : treeCrown(c, tree, biome === 'packice' ? 'snow' : biome);
     return img;
   }
   window.Art = { canvas, pencil, makeTerrain };

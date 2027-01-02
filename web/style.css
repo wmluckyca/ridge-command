@@ -1543,8 +1543,8 @@ p {
   padding: 3px;
 }
 #chapters button {
-  min-width: 60px;
-  padding: 6px 9px;
+  min-width: 48px;
+  padding: 6px 5px;
   font: 600 12px var(--mono);
 }
 #chapters button.active {
@@ -1769,5 +1769,168 @@ p {
   }
   #modal .actions {
     margin-top: 12px;
+  }
+}
+
+@media (min-width: 900px) {
+  #modal:has(#manual:not([hidden]) #naval-help:not([hidden])) {
+    width: min(944px, 94vw);
+  }
+  #manual:has(#naval-help:not([hidden])) {
+    display: grid;
+    grid-template-columns: 1.2fr 1fr;
+    gap: 10px 26px;
+  }
+  #manual:has(#naval-help:not([hidden])) p {
+    margin: 0;
+  }
+  #manual:has(#naval-help:not([hidden])) .keys {
+    grid-area: 1 / 2 / span 4;
+    border-top: none;
+    border-left: 1px solid #45545f;
+    padding: 0 0 0 22px;
+    margin: 0;
+    align-content: space-between;
+  }
+}
+
+/* The fleet has nine production cards and its own selection shortcut. */
+#tabs.maritime button {
+  font-size: 12px;
+  padding: 0 3px;
+}
+#shortcuts:has(#fleet:not([hidden])) button {
+  font-size: 12px;
+  padding: 0 7px;
+  gap: 4px;
+}
+#shortcuts:has(#fleet:not([hidden])) svg {
+  display: none;
+}
+#catalog.navy {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px;
+  padding: 8px;
+}
+#catalog.navy .product {
+  padding: 4px;
+}
+#catalog.navy .product b {
+  font-size: 11px;
+  line-height: 13px;
+  white-space: nowrap;
+}
+#catalog.navy .price {
+  font-size: 11px;
+  gap: 2px;
+}
+#catalog.navy .product canvas {
+  height: calc(100% - 27px);
+  width: 100%;
+  object-fit: contain;
+}
+#selection #board {
+  color: var(--gold);
+  display: inline-flex;
+}
+#selection:has(#flight-deck:not([hidden])) {
+  display: grid;
+  grid-template-columns: auto 1fr auto auto;
+}
+#battle:has(#flight-deck:not([hidden])) #instruction {
+  bottom: 165px;
+}
+#flight-deck {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  border-top: 1px solid var(--hair);
+  padding-top: 8px;
+}
+#berths {
+  display: flex;
+  gap: 4px;
+  flex: 1;
+}
+#selection #berths button {
+  position: relative;
+  flex: 1;
+  min-width: 46px;
+  height: 48px;
+  padding: 0 3px 3px;
+  flex-direction: column;
+  gap: 0;
+  background: #141d25;
+  border: 1px dashed #3f515f;
+  color: var(--dim);
+  font-size: 10px;
+  cursor: default;
+  opacity: 1;
+  transition: none;
+}
+#berths canvas {
+  width: 39px;
+  height: 27px;
+}
+#selection #berths button[data-state] {
+  border-style: solid;
+  color: #99f6b8;
+  background: linear-gradient(#283c48, #19232c);
+}
+#selection #berths button[data-state='service'] {
+  color: var(--gold);
+}
+#selection #berths button[data-state='flight'] {
+  color: #89dbff;
+}
+#selection #berths button[data-state]::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: 2px;
+  width: var(--hp);
+  background: currentColor;
+}
+#selection #berths button:enabled:hover {
+  border-color: currentColor;
+  cursor: pointer;
+}
+#selection #flight-deck > button:disabled {
+  cursor: default;
+  opacity: 0.48;
+}
+#selection #launch:enabled,
+#selection #auto-launch[aria-pressed='true'] {
+  border-color: #5695ad;
+  color: #9de2ff;
+}
+#auto-launch {
+  min-width: 74px;
+}
+@media (max-width: 1100px) {
+  #selection #berths button {
+    min-width: 40px;
+    padding-inline: 0;
+  }
+  #flight-deck {
+    gap: 5px;
+  }
+  #auto-launch {
+    min-width: 60px;
+  }
+}
+@media (max-width: 1200px) {
+  #catalog.navy .product b {
+    font-size: 10px;
+  }
+  #tabs.maritime svg,
+  #catalog.navy .product svg {
+    display: none;
+  }
+  #chapters button {
+    min-width: 42px;
+    padding-inline: 3px;
   }
 }
